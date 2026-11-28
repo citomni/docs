@@ -17,7 +17,6 @@ The documentation is being rewritten to follow the [CitOmni Documentation Contra
 
 ### [concepts](./concepts/README.md)
 
-- [CitOmni Architecture](./concepts/architecture.md)
 - [Runtime Modes - CitOmni Application Kernel](./concepts/runtime-modes.md)
 
 ### [contribute](./contribute/README.md)

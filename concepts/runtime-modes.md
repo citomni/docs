@@ -413,7 +413,7 @@ The [`citomni/cli` README](https://github.com/citomni/cli#cache-operations) and 
 
 ## 7. Writing code for both modes
 
-* **Shared logic sits below the adapters.** Controllers and commands belong to one mode; operations, repositories, services, and support classes do not. `app:info` in CLI and `/_system/appinfo.json` in HTTP are both thin adapters over `CitOmni\Kernel\Support\AppInfo`. See [Architecture](./architecture.md).
+* **Shared logic sits below the adapters.** Controllers and commands belong to one mode; operations, repositories, services, and support classes do not. `app:info` in CLI and `/_system/appinfo.json` in HTTP are both thin adapters over `CitOmni\Kernel\Support\AppInfo`. See [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree.
 * **Services exist per mode.** A service registered only in `MAP_HTTP` does not exist in CLI mode: `$app->request` throws `\RuntimeException` with the message `Unknown app component: app->request`. Register shared services in `MAP_COMMON` or `services.php`, and check optional ones with `$app->hasService()`.
 * **Cfg trees differ per mode.** The HTTP baseline ships `http`, `error_handler`, `session`, `cookie`, `security`, `view`, `maintenance`, `webhooks`, and `nonce`. The CLI baseline ships only `error_handler`. In CLI mode, `$app->cfg->session` throws `\OutOfBoundsException` unless a provider or the app adds `session`. Shared code reads such paths with `??`.
 * **Capability helpers see only the current mode.** `hasService()`, `hasAnyService()`, `hasPackage()`, and `hasNamespace()` inspect the service map and dispatch map of the current `App`. A package that contributes only CLI commands is invisible to `hasPackage()` in HTTP mode.
@@ -470,7 +470,7 @@ CitOmni has two runtime modes because it runs in two execution shapes. The entry
 
 ## Related documents
 
-* [Architecture](./architecture.md): Layers, adapters, and wiring.
+* [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree: Layers and adapters.
 * [Demo provider guide tree](https://github.com/citomni/demo-provider#readme): Provider design, with the Registry rules in [`src/Boot/README.md`](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md).
 * [Routing](https://github.com/citomni/http#routing) in the `citomni/http` README: HTTP dispatch.
 * [Maintenance mode](https://github.com/citomni/http#maintenance-mode) in the `citomni/http` README: The maintenance guard in the HTTP boot.

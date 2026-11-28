@@ -4,7 +4,7 @@ CitOmni uses explicit, deterministic PHP architecture to keep applications maint
 
 This is a **practical reference**, not a substitute for reading the code. The current implementation, the target repository's `composer.json`, and its documented public contracts govern actual behavior. Repository-specific requirements may add constraints; if older examples disagree with current source, correct the examples rather than adapting working code to outdated documentation.
 
-These conventions accompany the [organization-wide contribution guide](https://github.com/citomni/.github/blob/main/CONTRIBUTING.md), the [Testing Guide](testing-guide.md), and the [CitOmni Architecture](../concepts/architecture.md).
+These conventions accompany the [organization-wide contribution guide](https://github.com/citomni/.github/blob/main/CONTRIBUTING.md), the [Testing Guide](testing-guide.md), and the guide trees [citomni/demo-app](https://github.com/citomni/demo-app) and [citomni/demo-provider](https://github.com/citomni/demo-provider).
 
 ---
 
@@ -457,7 +457,8 @@ For suspected vulnerabilities, use the private [Security Policy](https://github.
 - [CitOmni Testing Guide](testing-guide.md)
 - [CitOmni Code Documentation Guide](./code-documentation-guide.md)
 - [CitOmni Documentation Contract](./documentation-contract.md)
-- [CitOmni Architecture](../concepts/architecture.md)
+- [Demo App guide tree](https://github.com/citomni/demo-app)
+- [Demo Provider guide tree](https://github.com/citomni/demo-provider)
 - [Provider Skeleton](https://github.com/citomni/provider-skeleton)
 - [GitHub Pull Request Template](https://github.com/citomni/.github/blob/main/PULL_REQUEST_TEMPLATE.md)
 - [Licensing Overview](https://github.com/citomni/.github/blob/main/LICENSING.md)

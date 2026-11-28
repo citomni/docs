@@ -55,7 +55,7 @@ citomni/docs is the entry point for understanding, using and developing CitOmni 
 |---|---|
 | `README.md` | What CitOmni is, reading paths by role and by task, and where things live |
 | `get-started.md` | From an empty directory to a running app and through one complete feature, by way of the app skeleton and the demo app |
-| `concepts/` | How CitOmni works and why: Architecture, runtime modes, and the main flows through the system |
+| `concepts/` | How CitOmni works: Runtime modes and the main flows through the system |
 | `reference/` | Cross-package contracts with stable rule IDs |
 | `contribute/` | Technical standards for every repository: Conventions, code documentation, testing, this contract |
 | `decisions/` | Cross-package architecture decision records |
