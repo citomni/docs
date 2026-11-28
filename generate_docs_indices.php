@@ -1,516 +1,427 @@
 <?php
 declare(strict_types=1);
+/*
+ * This file is part of the CitOmni framework.
+ * Low overhead, high performance, ready for anything.
+ *
+ * For more information, visit https://github.com/citomni
+ *
+ * Copyright (c) 2012-present Lars Grove Mortensen
+ * SPDX-License-Identifier: MIT
+ *
+ * For full copyright, trademark, and license information,
+ * please see the LICENSE file distributed with this source code.
+ */
 
 /**
- * generate_docs_indices.php
+ * generate_docs_indices.php: Index generator for the README files of citomni/docs.
  *
- * Generates/refreshes:
- * 1) Root README.md (WIP + auto index grouped by top-level).
- * 2) Per-directory README.md auto-index blocks (files + subfolders),
- *    updating only the section between <!-- AUTO-INDEX:BEGIN --> ... <!-- AUTO-INDEX:END -->.
+ * Keeps every index in step with the documents, so that no document is missing from the index of
+ * its folder or from the root README. An index lives between the AUTO-INDEX markers of a
+ * README.md. The text around the markers is written by hand, and the generator never changes it.
  *
  * Behavior:
- * - Scans recursively for *.md files.
- * - Skips root README.md as a "content" page.
- * - Excludes /.git/, /site/, /assets/ from indices (still allows README in parent dirs).
- * - Creates README.md where missing, with a minimal header + auto-index block.
+ * - Manages the root README.md, the README.md of every folder that holds documents, and every
+ *   other README.md that already has the markers. A folder README that is missing is created.
+ * - A document is a Markdown file that git tracks or would add, other than a README.md, the root
+ *   files in ROOT_POINTERS, and stubs.
+ * - A stub starts with the line in STUB_MARKER. It is left where a document was moved or removed,
+ *   and it is not indexed.
+ * - A link to a document shows its first level-1 heading, or its file name when it has none.
+ * - The same tree gives the same bytes, so a second run changes nothing.
  *
- * PHP 8.2+, tabs, K&R braces. No external deps.
+ * Notes:
+ * - Requires git on PATH. Files that git ignores never reach an index.
+ *
+ * Usage:
+ *   php generate_docs_indices.php            Write every index that is out of date.
+ *   php generate_docs_indices.php --check    Write nothing; exit 1 when an index is out of date.
  */
 
-const EXCLUDE_DIRS = ['/.git/', '/site/', '/assets/'];
-const SUPPORT_EMAIL = 'support@citomni.com';
-const AUTO_BEGIN = '<!-- AUTO-INDEX:BEGIN -->';
-const AUTO_END   = '<!-- AUTO-INDEX:END -->';
-const SECTION_INFO_BEGIN = '<!-- SECTION-INFO:BEGIN -->';
-const SECTION_INFO_END   = '<!-- SECTION-INFO:END -->';
+/** Line that opens a generated index. */
+const INDEX_BEGIN = '<!-- AUTO-INDEX:BEGIN -->';
 
-const README_DESCRIPTIONS = [
-	'concepts' => "Concept documents explain the architectural ideas, design principles, and structural decisions that shape CitOmni.\n\nThey describe how the framework is intended to work and why particular patterns, boundaries, or runtime rules exist.",
+/** Line that closes a generated index. */
+const INDEX_END = '<!-- AUTO-INDEX:END -->';
 
-	'contribute' => "Contribution documents describe the conventions, expectations, and practical workflows used when improving CitOmni.\n\nThey are intended for contributors who need clear rules for authoring, testing, reviewing, and maintaining framework code and documentation.",
+/** First line of a stub left where a document was moved or removed. */
+const STUB_MARKER = '<!-- stub -->';
 
-	'cookbook' => "Cookbook documents provide practical, example-driven solutions for common tasks in CitOmni.\n\nThey focus on applied patterns and ready-to-adapt recipes rather than full reference material or deep architectural discussion.",
+/** Root files that only point elsewhere and are not documents. */
+const ROOT_POINTERS = ['CONVENTIONS.md', 'TRADEMARKS.md'];
 
-	'get-started' => "Get-started documents help new users become productive with CitOmni as quickly as possible.\n\nThey introduce the framework, its structure, and the minimum practical steps needed to begin building or running an application.",
 
-	'how-to' => "How-to documents explain how to perform specific tasks in CitOmni.\n\nThey are practical implementation guides focused on concrete outcomes such as building, configuring, integrating, or operating framework features.",
+// ----------------------------------------------------------------
+// Entry point
+// ----------------------------------------------------------------
 
-	'legal' => "Legal documents cover legal, licensing, ownership, and related framework governance matters for CitOmni.\n\nThey define the formal legal context around the project rather than implementation details or usage guidance.",
-
-	'packages' => "Package documents describe CitOmni packages, their roles, boundaries, and intended responsibilities within the wider framework ecosystem.\n\nThey help readers understand how the framework is divided into installable units and how those units fit together.",
-
-	'policies' => "Policy documents define mandatory or strongly recommended rules for how CitOmni should be used, implemented, or operated in specific areas.\n\nThey are normative documents intended to reduce ambiguity and keep framework behavior consistent.",
-
-	'programs' => "Program documents describe bundled utilities, scripts, commands, or other executable framework-adjacent tools used within the CitOmni ecosystem.\n\nThey focus on what those programs do, when they should be used, and any relevant operational context.",
-
-	'reference' => "Reference documents define the formal behavior, contracts, configuration model, and runtime semantics of specific CitOmni components.\n\nThey are intended to be authoritative technical documentation for developers who need exact and stable information.",
-
-	'release-notes' => "Release-notes documents record notable changes between versions of CitOmni.\n\nThey provide a historical view of additions, changes, fixes, and other developments relevant to framework users and maintainers.",
-
-	'reports' => "Report documents capture findings, evaluations, measurements, or structured summaries related to CitOmni.\n\nThey typically document observed results or concluded analysis rather than prescribing framework rules.",
-
-	'research' => "Research documents are exploratory working papers used to investigate, compare, question, and discuss possible directions for CitOmni's continued development.\n\nThey are not automatically normative, canonical, or final framework documentation.",
-
-	'troubleshooting' => "Troubleshooting documents help diagnose, explain, and resolve problems encountered while installing, configuring, developing with, or operating CitOmni.\n\nThey focus on practical problem-solving, common failure modes, and corrective actions.",
-];
-
-function normPath(string $path): string {
-	$path = str_replace('\\', '/', $path);
-	$path = preg_replace('#/+#', '/', $path) ?? $path;
-	if (\strlen($path) > 3) {
-		$path = rtrim($path, '/');
+/**
+ * Bring every index up to date, or report the ones that are not.
+ *
+ * The check mode lets a commit or a CI job fail when someone added, moved or retitled a document
+ * without running the generator.
+ *
+ * Behavior:
+ * - Without arguments: Writes every index that is out of date and names each file it wrote.
+ * - With --check: Writes nothing, names every index that is out of date and returns 1 when there
+ *   is one.
+ * - With any other argument: Writes nothing, prints the usage and returns 2.
+ * - A README that differs from the generated content only in CRLF line endings counts as up to
+ *   date.
+ *
+ * @param  list<string>  $args  Command line arguments after the script name.
+ * @return int  Exit code: 0 when every index is, or now is, up to date; 1 when --check finds one out
+ *              of date; 2 on a usage error.
+ * @throws \RuntimeException  When git cannot list the files, a README has unbalanced markers, the
+ *                            root README.md is missing, or a file cannot be read or written.
+ */
+function main(array $args): int {
+	$check = false;
+	foreach ($args as $arg) {
+		if ($arg !== '--check') {
+			\fwrite(\STDERR, 'Usage: php generate_docs_indices.php [--check]' . \PHP_EOL);
+			return 2;
+		}
+		$check = true;
 	}
-	return $path;
-}
 
-function relFromRoot(string $absPath, string $root): string {
-	$abs = normPath($absPath);
-	$root = rtrim(normPath($root), '/');
-	return str_starts_with($abs, $root . '/') ? substr($abs, \strlen($root) + 1) : $abs;
-}
-
-function isExcludedPath(string $absPath): bool {
-	$abs = normPath($absPath);
-	foreach (EXCLUDE_DIRS as $needle) {
-		if (str_contains($abs, $needle)) {
-			return true;
+	$root = __DIR__;
+	$stale = [];
+	foreach (buildIndexFiles($root) as $path => $content) {
+		$file = $root . '/' . $path;
+		$current = \is_file($file) ? \str_replace("\r\n", "\n", readText($file)) : null;
+		if ($current === $content) {
+			continue;
+		}
+		$stale[] = $path;
+		if (!$check) {
+			writeText($file, $content);
 		}
 	}
-	return false;
+
+	if ($stale === []) {
+		\fwrite(\STDOUT, 'Indices are up to date.' . \PHP_EOL);
+		return 0;
+	}
+
+	foreach ($stale as $path) {
+		\fwrite($check ? \STDERR : \STDOUT, ($check ? 'Out of date: ' : 'Updated: ') . $path . \PHP_EOL);
+	}
+	return $check ? 1 : 0;
 }
 
-function listDirs(string $dir): array {
+
+// ----------------------------------------------------------------
+// Indices
+// ----------------------------------------------------------------
+
+/**
+ * Build the full content of every README.md whose index the generator manages.
+ *
+ * @param  string  $root  Absolute path of the repository root.
+ * @return array<string,string>  README path relative to $root => content with LF line endings, in
+ *                               path order.
+ * @throws \RuntimeException  When git cannot list the files, a README has unbalanced markers, the
+ *                            root README.md is missing, or a file cannot be read.
+ */
+function buildIndexFiles(string $root): array {
+
+	// -- 1. Read the documents and find the READMEs -------------------
+	$documents = [];
+	$readmes = [];
+	foreach (listFiles($root) as $path) {
+		$file = $root . '/' . $path;
+		if (\strcasecmp(\pathinfo($path, \PATHINFO_EXTENSION), 'md') !== 0 || !\is_file($file)) {
+			continue;
+		}
+		if (\basename($path) === 'README.md') {
+			$readmes[] = $path;
+			continue;
+		}
+		if (\in_array($path, ROOT_POINTERS, true)) {
+			continue;
+		}
+		$content = \str_replace("\r\n", "\n", readText($file));
+		if (!isStub($content)) {
+			$documents[$path] = documentTitle($content, $path);
+		}
+	}
+	\uksort($documents, 'comparePaths');
+
+	// -- 2. Find the folders that hold documents -----------------------
+	$folders = [];
+	foreach (\array_keys($documents) as $path) {
+		for ($dir = \dirname($path); $dir !== '.'; $dir = \dirname($dir)) {
+			$folders[$dir] = true;
+		}
+	}
+
+	// -- 3. Choose the READMEs to manage --------------------------------
+	$managed = ['README.md' => true];
+	foreach (\array_keys($folders) as $folder) {
+		$managed[$folder . '/README.md'] = true;
+	}
+	foreach ($readmes as $readme) {
+		if (\str_contains(readText($root . '/' . $readme), INDEX_BEGIN)) {
+			$managed[$readme] = true;
+		}
+	}
+
+	// -- 4. Build their content ------------------------------------------
 	$out = [];
-	foreach (scandir($dir) ?: [] as $name) {
-		if ($name === '.' || $name === '..') {
-			continue;
-		}
-		$path = $dir . '/' . $name;
-		if (is_dir($path)) {
-			$out[] = $path;
-		}
-	}
-	natcasesort($out);
-	return array_values($out);
-}
-
-function listMarkdownFiles(string $dir): array {
-	$out = [];
-	foreach (scandir($dir) ?: [] as $name) {
-		if ($name === '.' || $name === '..') {
-			continue;
-		}
-		$path = $dir . '/' . $name;
-		if (is_file($path) && strcasecmp(pathinfo($path, PATHINFO_EXTENSION), 'md') === 0) {
-			$out[] = $path;
+	foreach (\array_keys($managed) as $readme) {
+		$folder = \dirname($readme);
+		$block = $folder === '.' ? rootIndex($documents) : folderIndex($folder, $documents, $folders);
+		$file = $root . '/' . $readme;
+		if (\is_file($file)) {
+			$out[$readme] = withIndex(\str_replace("\r\n", "\n", readText($file)), $block, $readme);
+		} elseif ($folder === '.') {
+			throw new \RuntimeException('README.md is missing. The root README is written by hand.');
+		} else {
+			$out[$readme] = newFolderReadme($folder, $block);
 		}
 	}
-	natcasesort($out);
-	return array_values($out);
-}
-
-function humanTitle(string $pathRelative): string {
-	// Use filename without extension; replace dashes/underscores
-	$base = basename($pathRelative);
-	$base = preg_replace('/\.md$/i', '', $base) ?? $base;
-	$base = str_replace(['-', '_'], ' ', $base);
-	$base = preg_replace('/\s+/', ' ', $base) ?? $base;
-	return ucfirst(trim($base));
-}
-
-function topLevelOf(string $relativePath): string {
-	$relativePath = ltrim($relativePath, '/');
-	$pos = strpos($relativePath, '/');
-	return $pos === false ? '(root)' : substr($relativePath, 0, $pos);
-}
-
-function replaceManagedBlock(string $existing, string $beginMarker, string $endMarker, string $newBlock): string {
-	$begin = preg_quote($beginMarker, '/');
-	$end = preg_quote($endMarker, '/');
-	$pattern = "/{$begin}.*?{$end}/s";
-
-	if (preg_match($pattern, $existing)) {
-		return preg_replace($pattern, $newBlock, $existing) ?? $existing;
-	}
-
-	return rtrim($existing) . "\n\n" . $newBlock . "\n";
-}
-
-function removeManagedBlock(string $existing, string $beginMarker, string $endMarker): string {
-	$begin = preg_quote($beginMarker, '/');
-	$end = preg_quote($endMarker, '/');
-	$pattern = "/\n*\s*{$begin}.*?{$end}\n*/s";
-
-	$updated = preg_replace($pattern, "\n\n", $existing);
-
-	if (!is_string($updated)) {
-		return $existing;
-	}
-
-	$updated = preg_replace("/\n{3,}/", "\n\n", $updated) ?? $updated;
-	return rtrim($updated) . "\n";
-}
-
-function replaceAutoIndexBlock(string $existing, string $newBlock): string {
-	return replaceManagedBlock($existing, AUTO_BEGIN, AUTO_END, $newBlock);
-}
-
-function getReadmeDescription(string $absDir, string $root): string {
-	$relDir = trim(relFromRoot($absDir, $root), '/');
-	return README_DESCRIPTIONS[$relDir] ?? '';
-}
-
-function buildSectionInfoBlock(string $absDir, string $root): string {
-	$description = trim(getReadmeDescription($absDir, $root));
-
-	if ($description === '') {
-		return '';
-	}
-
-	$lines = [];
-	$lines[] = SECTION_INFO_BEGIN;
-	$lines[] = '';
-	$lines[] = '## About this section';
-	$lines[] = '';
-	$lines[] = $description;
-	$lines[] = '';
-	$lines[] = SECTION_INFO_END;
-
-	return implode("\n", $lines);
-}
-
-function insertBlockBeforeAutoIndex(string $existing, string $block): string {
-	$autoBeginQuoted = preg_quote(AUTO_BEGIN, '/');
-	$pattern = "/\n*{$autoBeginQuoted}/";
-
-	if (preg_match($pattern, $existing, $matches, PREG_OFFSET_CAPTURE) === 1) {
-		$offset = $matches[0][1];
-		$before = rtrim(substr($existing, 0, $offset));
-		$after = ltrim(substr($existing, $offset), "\n");
-
-		return $before . "\n\n" . $block . "\n\n" . $after;
-	}
-
-	return rtrim($existing) . "\n\n" . $block . "\n";
-}
-
-function directoryHasContentToIndex(string $absDir, string $root): bool {
-	// There is indexable content if there is any *.md other than README.md or any subdir (non-excluded) with md files.
-	$md = listMarkdownFiles($absDir);
-	foreach ($md as $file) {
-		$rel = relFromRoot($file, $root);
-		if (strcasecmp(basename($file), 'README.md') !== 0 && !isExcludedPath($file)) {
-			return true;
-		}
-	}
-	foreach (listDirs($absDir) as $sub) {
-		if (isExcludedPath($sub)) {
-			continue;
-		}
-		// recursive peek
-		$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sub, FilesystemIterator::SKIP_DOTS));
-		foreach ($rii as $f) {
-			/** @var SplFileInfo $f */
-			if ($f->isFile() && strcasecmp($f->getExtension(), 'md') === 0) {
-				if (strcasecmp($f->getFilename(), 'README.md') !== 0 && !isExcludedPath($f->getPathname())) {
-					return true;
-				}
-			}
-		}
-	}
-	return false;
+	\uksort($out, 'comparePaths');
+	return $out;
 }
 
 /**
- * Build the auto-index block for a given directory (files + subfolders).
+ * Build the index of the root README: Documents in the root first, then one section per top-level folder.
+ *
+ * @param  array<string,string>  $documents  Document path => link text, in path order.
+ * @return string  Block from INDEX_BEGIN to INDEX_END.
  */
-function buildAutoIndexBlock(string $absDir, string $root): string {
-	$relDir = relFromRoot($absDir, $root);
-	$relPrefix = $relDir === '' ? '' : $relDir . '/';
-
-	$lines = [];
-	$lines[] = AUTO_BEGIN;
-	$lines[] = '';
-	$lines[] = '## Index';
-	$lines[] = '';
-
-	// Files in this dir (exclude README.md)
-	foreach (listMarkdownFiles($absDir) as $file) {
-		if (strcasecmp(basename($file), 'README.md') === 0) {
-			continue;
-		}
-		if (isExcludedPath($file)) {
-			continue;
-		}
-		$rel = relFromRoot($file, $root);
-		$lines[] = '- [' . humanTitle($rel) . '](./' . basename($rel) . ')';
-	}
-
-	// Subfolders with at least one indexable md
-	$subDirs = listDirs($absDir);
-	foreach ($subDirs as $sub) {
-		if (isExcludedPath($sub)) {
-			continue;
-		}
-		if (!directoryHasContentToIndex($sub, $root)) {
-			continue;
-		}
-		$subRel = relFromRoot($sub, $root);
-		$lines[] = '- **' . basename($subRel) . '/** → [' . 'README' . '](./' . basename($subRel) . '/README.md)';
-	}
-
-	$lines[] = '';
-	$lines[] = AUTO_END;
-	return implode("\n", $lines);
-}
-
-function ensureDirectoryReadme(string $absDir, string $root): void {
-	$readme = rtrim($absDir, '/') . '/README.md';
-	$sectionInfo = buildSectionInfoBlock($absDir, $root);
-	$auto = buildAutoIndexBlock($absDir, $root);
-
-	if (!file_exists($readme)) {
-		$title = basename($absDir);
-
-		$parts = [];
-		$parts[] = '# ' . $title;
-		$parts[] = '';
-		$parts[] = '_Section landing page._';
-		$parts[] = '';
-		$parts[] = '- [Back to Docs Home](../README.md)';
-		$parts[] = '';
-
-		if ($sectionInfo !== '') {
-			$parts[] = $sectionInfo;
-			$parts[] = '';
-		}
-
-		$parts[] = $auto;
-		$parts[] = '';
-
-		file_put_contents($readme, implode("\n", $parts));
-		return;
-	}
-
-	$existing = file_get_contents($readme) ?: '';
-	$updated = $existing;
-
-	// First update/remove the managed section-info block.
-	if ($sectionInfo !== '') {
-		if (str_contains($updated, SECTION_INFO_BEGIN)) {
-			$updated = replaceManagedBlock($updated, SECTION_INFO_BEGIN, SECTION_INFO_END, $sectionInfo);
+function rootIndex(array $documents): string {
+	$rootItems = [];
+	$groups = [];
+	foreach ($documents as $path => $title) {
+		$slash = \strpos($path, '/');
+		if ($slash === false) {
+			$rootItems[] = '- [' . $title . '](./' . $path . ')';
 		} else {
-			$updated = insertBlockBeforeAutoIndex($updated, $sectionInfo);
+			$groups[\substr($path, 0, $slash)][] = '- [' . $title . '](./' . $path . ')';
 		}
-	} else {
-		$updated = removeManagedBlock($updated, SECTION_INFO_BEGIN, SECTION_INFO_END);
 	}
+	\uksort($groups, 'comparePaths');
 
-	// Then update the auto-index block.
-	$updated = replaceAutoIndexBlock($updated, $auto);
-
-	if ($updated !== $existing) {
-		file_put_contents($readme, $updated);
-	}
-}
-
-
-function generateRootReadme(string $root): void {
-	$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-
-	$groups = []; // top-level => list of rel paths
-	$count = 0;
-	foreach ($rii as $f) {
-		/** @var SplFileInfo $f */
-		if (!$f->isFile() || strcasecmp($f->getExtension(), 'md') !== 0) {
-			continue;
-		}
-		$abs = normPath($f->getPathname());
-		$rel = relFromRoot($abs, $root);
-
-		if (strcasecmp($rel, 'README.md') === 0 || strcasecmp($rel, 'CONVENTIONS.md') === 0 || strcasecmp($rel, 'TRADEMARKS.md') === 0) {
-			continue;
-		}
-		if (isExcludedPath($abs)) {
-			continue;
-		}
-
-		$top = topLevelOf($rel);
-		$groups[$top] ??= [];
-		$groups[$top][] = $rel;
-		$count++;
-	}
-
-	/**
-	 * Move the section's own README.md to the first position (if present).
-	 * Example: "concepts/README.md" goes first under group "concepts".
-	 */
-	function promoteSectionReadme(string $group, array $list): array {
-		// Root group never shows root README.md (already handled elsewhere).
-		if ($group === '(root)') {
-			return array_values($list);
-		}
-
-		$want = $group . '/README.md';
-		$head = [];
-		$tail = [];
-
-		foreach ($list as $rel) {
-			if (strcasecmp($rel, $want) === 0) {
-				$head[] = $rel;
-			} else {
-				$tail[] = $rel;
-			}
-		}
-		return array_values(array_merge($head, $tail));
-	}
-
-	// Sort
-	uksort($groups, static fn(string $a, string $b): int => strnatcasecmp($a, $b));
-	foreach ($groups as $g => &$list) {
-		natcasesort($list);
-		$list = promoteSectionReadme($g, array_values($list));
-	}
-	unset($list);
-	
-
-	$now = date('Y-m-d H:i:s');
 	$lines = [];
-	$lines[] = '# CitOmni Documentation (Work in Progress)';
-	$lines[] = '';
-	$lines[] = 'This repository hosts the public documentation for the CitOmni Framework.';
-	$lines[] = '';
-	$lines[] = '> **Heads up:** The documentation is a work in progress. If you\'re missing anything specific, please reach out at **' . SUPPORT_EMAIL . '**.';
-	$lines[] = '';
-	$lines[] = '## Available docs (auto-generated)';
-	$lines[] = '';
-
-	if ($count === 0) {
-		$lines[] = '*(No individual pages detected yet. Check back soon.)*';
+	if ($rootItems !== []) {
+		\array_push($lines, ...$rootItems);
 		$lines[] = '';
-	} else {
-		foreach ($groups as $group => $list) {
-			$lines[] = '### ' . $group;
-			foreach ($list as $rel) {
-				$lines[] = '- [' . $rel . '](./' . $rel . ')';
-			}
-			$lines[] = '';
+	}
+	foreach ($groups as $folder => $items) {
+		$lines[] = '### [' . $folder . '](./' . $folder . '/README.md)';
+		$lines[] = '';
+		\array_push($lines, ...$items);
+		$lines[] = '';
+	}
+	return indexBlock($lines);
+}
+
+/**
+ * Build the index of a folder README: The folder's own documents, then its subfolders that hold documents.
+ *
+ * @param  string  $folder  Folder path relative to the repository root.
+ * @param  array<string,string>  $documents  Document path => link text, in path order.
+ * @param  array<string,true>  $folders  Every folder that holds documents, directly or below it.
+ * @return string  Block from INDEX_BEGIN to INDEX_END.
+ */
+function folderIndex(string $folder, array $documents, array $folders): string {
+	$lines = [];
+	foreach ($documents as $path => $title) {
+		if (\dirname($path) === $folder) {
+			$lines[] = '- [' . $title . '](./' . \basename($path) . ')';
 		}
 	}
 
-	// Expected structure (same as earlier)
-	$lines[] = '## Expected structure (reference)';
-	$lines[] = '';
-	$lines[] = 'Below is the planned layout. Some sections may be empty while we migrate content.';
-	$lines[] = '';
-	$lines[] = '```';
-	$lines[] = '/README.md';
-	$lines[] = '/get-started/';
-	$lines[] = '  quickstart-http.md';
-	$lines[] = '  quickstart-cli.md';
-	$lines[] = '  skeletons.md';
-	$lines[] = '/concepts/';
-	$lines[] = '  runtime-modes.md';
-	$lines[] = '  config-merge.md          # deterministic "last-wins"';
-	$lines[] = '  services-and-providers.md';
-	$lines[] = '  caching-and-warmup.md';
-	$lines[] = '  error-handling.md';
-	$lines[] = '/how-to/';
-	$lines[] = '  build-a-provider.md';
-	$lines[] = '  routes-and-controllers.md';
-	$lines[] = '  csrf-cookies-sessions.md';
-	$lines[] = '  perf-budgets-and-metrics.md  # p95 TTFB, RSS, req/watt-notes';
-	$lines[] = '  deployment-one.com.md';
-	$lines[] = '/troubleshooting/';
-	$lines[] = '  providers-autoload.md';
-	$lines[] = '  routes-404.md';
-	$lines[] = '  csrf-token-mismatch.md';
-	$lines[] = '  caching-warmup.md';
-	$lines[] = '  composer-autoload.md';
-	$lines[] = '  http-500-during-boot.md';
-	$lines[] = '/policies/';
-	$lines[] = '  security.md';
-	$lines[] = '  public-uploads.md';
-	$lines[] = '  cache-and-retention.md';
-	$lines[] = '  backups.md';
-	$lines[] = '  data-protection.md';
-	$lines[] = '  error-pages.md';
-	$lines[] = '  maintenance.md';
-	$lines[] = '/reference/';
-	$lines[] = '  config-keys.md           # complete key list with examples';
-	$lines[] = '  cli-commands.md';
-	$lines[] = '  http-objects.md          # Request/Response/Cookie';
-	$lines[] = '  router-reference.md';
-	$lines[] = '/packages/';
-	$lines[] = '  kernel.md';
-	$lines[] = '  http.md';
-	$lines[] = '  cli.md';
-	$lines[] = '  auth.md';
-	$lines[] = '  testing.md';
-	$lines[] = '/cookbook/';
-	$lines[] = '  cms-starter.md';
-	$lines[] = '  commerce-notes.md';
-	$lines[] = '  admin-starter.md';
-	$lines[] = '/contribute/';
-	$lines[] = '  conventions.md           # coding/documentation conventions';
-	$lines[] = '  docs-style-guide.md      # tone, examples, code blocks';
-	$lines[] = '  issue-templates.md';
-	$lines[] = '/legal/';
-	$lines[] = '  licenses.md              # MIT/GPL explanations, SPDX';
-	$lines[] = '  trademark.md             # TM usage, "official", "certified"';
-	$lines[] = '  notice-template.md';
-	$lines[] = '/programs/';
-	$lines[] = '  certification.md         # criteria, green KPIs';
-	$lines[] = '  partners.md              # partner program guidelines';
-	$lines[] = '/release-notes/';
-	$lines[] = '  index.md                 # links to package CHANGELOGs';
-	$lines[] = '/assets/';
-	$lines[] = '  img/ css/ js/';
-	$lines[] = '```';
-	$lines[] = '';
-	$lines[] = '---';
-	$lines[] = '_This README was generated automatically._  ';
-	$lines[] = '_Last updated: ' . $now . '_';
-	$lines[] = '';
-
-	file_put_contents($root . '/README.md', implode("\n", $lines));
-}
-
-function main(): void {
-	$root = normPath(getcwd() ?: '.');
-
-	// 1) Generate/refresh root README
-	generateRootReadme($root);
-
-	// 2) Generate/refresh per-directory README auto blocks (skip root; it's handled above)
-	$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-	$seenDirs = [];
-	foreach ($rii as $f) {
-		/** @var SplFileInfo $f */
-		$dir = normPath($f->getPath());
-
-		// Skip root directory; root README is generated by generateRootReadme()
-		if ($dir === $root) {
-			continue;
+	$subfolders = [];
+	foreach (\array_keys($folders) as $candidate) {
+		if (\dirname($candidate) === $folder) {
+			$subfolders[] = $candidate;
 		}
-
-		// Process each directory once
-		if (isset($seenDirs[$dir])) {
-			continue;
-		}
-		$seenDirs[$dir] = true;
-
-		// Exclude certain directories entirely
-		if (isExcludedPath($dir)) {
-			continue;
-		}
-
-		// Ensure README & auto-index block for this directory
-		ensureDirectoryReadme($dir, $root);
+	}
+	\usort($subfolders, 'comparePaths');
+	foreach ($subfolders as $subfolder) {
+		$name = \basename($subfolder);
+		$lines[] = '- [' . $name . '/](./' . $name . '/README.md)';
 	}
 
-	echo "Done. Root README and per-directory indices updated.\n";
+	if ($lines !== []) {
+		$lines[] = '';
+	}
+	return indexBlock($lines);
 }
 
-main();
+/**
+ * Wrap index lines in the markers and the Index heading.
+ *
+ * @param  list<string>  $lines  Index lines, each section ending in an empty line; empty when there
+ *                               is nothing to index.
+ * @return string  Block from INDEX_BEGIN to INDEX_END, without a final line break.
+ */
+function indexBlock(array $lines): string {
+	if ($lines === []) {
+		$lines = ['No documents yet.', ''];
+	}
+	return \implode("\n", [INDEX_BEGIN, '', '## Index', '', ...$lines, INDEX_END]);
+}
+
+/**
+ * Put an index into README content, in place of the existing one or after the text when there is none.
+ *
+ * @param  string  $content  README content with LF line endings.
+ * @param  string  $block  Block from indexBlock().
+ * @param  string  $path  README path relative to the repository root, for the error message.
+ * @return string  Content ending in exactly one line break.
+ * @throws \RuntimeException  When the README has only one of the markers, or INDEX_END before INDEX_BEGIN.
+ */
+function withIndex(string $content, string $block, string $path): string {
+	$begin = \strpos($content, INDEX_BEGIN);
+	$end = \strpos($content, INDEX_END);
+	if ($begin === false && $end === false) {
+		return \rtrim($content, "\n") . "\n\n" . $block . "\n";
+	}
+	if ($begin === false || $end === false || $end < $begin) {
+		throw new \RuntimeException($path . ' has unbalanced AUTO-INDEX markers.');
+	}
+	$after = \substr($content, $end + \strlen(INDEX_END));
+	return \rtrim(\substr($content, 0, $begin) . $block . $after, "\n") . "\n";
+}
+
+/**
+ * Return the content of a folder README that does not exist yet: A heading, a link home and the index.
+ *
+ * @param  string  $folder  Folder path relative to the repository root.
+ * @param  string  $block  Block from indexBlock().
+ * @return string  Content ending in one line break.
+ */
+function newFolderReadme(string $folder, string $block): string {
+	$home = \str_repeat('../', \substr_count($folder, '/') + 1) . 'README.md';
+	return '# ' . \basename($folder) . "\n\n" . '- [Back to Docs Home](' . $home . ')' . "\n\n" . $block . "\n";
+}
+
+
+// ----------------------------------------------------------------
+// Documents
+// ----------------------------------------------------------------
+
+/**
+ * Tell whether a Markdown file is a stub.
+ *
+ * @param  string  $content  File content with LF line endings.
+ * @return bool  True when the first line is STUB_MARKER.
+ */
+function isStub(string $content): bool {
+	return \trim(\explode("\n", $content, 2)[0]) === STUB_MARKER;
+}
+
+/**
+ * Return the link text for a document: Its first level-1 heading, or its file name when it has none.
+ *
+ * Behavior:
+ * - Headings inside fenced code blocks do not count.
+ * - Square brackets are escaped, so the text is safe inside a Markdown link.
+ *
+ * @param  string  $content  Document content with LF line endings.
+ * @param  string  $path  Document path relative to the repository root.
+ * @return string
+ */
+function documentTitle(string $content, string $path): string {
+	$title = \basename($path, '.md');
+	$inFence = false;
+	foreach (\explode("\n", $content) as $line) {
+		if (\preg_match('/^ {0,3}(```|~~~)/', $line) === 1) {
+			$inFence = !$inFence;
+			continue;
+		}
+		if (!$inFence && \preg_match('/^# +(.+?)(?: +#+)? *$/', $line, $match) === 1) {
+			$title = $match[1];
+			break;
+		}
+	}
+	return \str_replace(['[', ']'], ['\\[', '\\]'], $title);
+}
+
+/**
+ * Order two paths naturally and case-insensitively.
+ *
+ * @param  string  $a  First path.
+ * @param  string  $b  Second path.
+ * @return int  Negative, zero or positive, as a comparison callback returns.
+ */
+function comparePaths(string $a, string $b): int {
+	// strcmp() breaks ties, so the order never depends on the order of the input.
+	return \strnatcasecmp($a, $b) ?: \strcmp($a, $b);
+}
+
+
+// ----------------------------------------------------------------
+// Files
+// ----------------------------------------------------------------
+
+/**
+ * List the files that git tracks or would add, relative to $root.
+ *
+ * Behavior:
+ * - Files that git ignores are left out.
+ * - A tracked file that was deleted from the working tree is still listed; callers check that it
+ *   exists.
+ *
+ * @param  string  $root  Absolute path of the repository root.
+ * @return list<string>  Paths with forward slashes, in the order git lists them.
+ * @throws \RuntimeException  When git cannot be started or exits with an error.
+ */
+function listFiles(string $root): array {
+
+	// --others with --exclude-standard adds new files that are not ignored, so a document is
+	// indexed before it is staged.
+	$process = \proc_open(
+		['git', '-C', $root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+		$pipes
+	);
+	if (!\is_resource($process)) {
+		throw new \RuntimeException('Cannot start git.');
+	}
+	$out = (string)\stream_get_contents($pipes[1]);
+	$err = (string)\stream_get_contents($pipes[2]);
+	\fclose($pipes[1]);
+	\fclose($pipes[2]);
+	$code = \proc_close($process);
+	if ($code !== 0) {
+		throw new \RuntimeException('git ls-files exited with ' . $code . ': ' . \trim($err));
+	}
+	return \array_values(\array_filter(\explode("\0", $out), static fn(string $path): bool => $path !== ''));
+}
+
+/**
+ * Read a whole file.
+ *
+ * @param  string  $file  Absolute path of the file.
+ * @return string
+ * @throws \RuntimeException  When the file cannot be read.
+ */
+function readText(string $file): string {
+	$content = \file_get_contents($file);
+	if ($content === false) {
+		throw new \RuntimeException('Cannot read ' . $file);
+	}
+	return $content;
+}
+
+/**
+ * Write a whole file.
+ *
+ * @param  string  $file  Absolute path of the file.
+ * @param  string  $content  Content to write.
+ * @return void
+ * @throws \RuntimeException  When the file cannot be written.
+ */
+function writeText(string $file, string $content): void {
+	if (\file_put_contents($file, $content) === false) {
+		throw new \RuntimeException('Cannot write ' . $file);
+	}
+}
+
+
+exit(main(\array_slice($argv, 1)));

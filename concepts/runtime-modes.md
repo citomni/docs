@@ -263,7 +263,7 @@ Dispatch maps use the merge of Section 5.2, so an override merges into the entry
 
 The map of the other mode is always empty: `$app->commands` is `[]` in HTTP mode, and `$app->routes` is `[]` in CLI mode.
 
-The shape of an entry belongs to its dispatcher. See the [Router reference](../reference/router-reference-light.md) for routes and the [`citomni/cli` README](https://github.com/citomni/cli#readme) for commands.
+The shape of an entry belongs to its dispatcher. See [Routing](https://github.com/citomni/http#routing) in the `citomni/http` README for routes and the [`citomni/cli` README](https://github.com/citomni/cli#readme) for commands.
 
 ### 5.4 Service maps
 
@@ -471,8 +471,8 @@ CitOmni has two runtime modes because it runs in two execution shapes. The entry
 ## Related documents
 
 * [Architecture](./architecture.md): Layers, adapters, and wiring.
-* [Provider packages](./services-and-providers.md) and [Build a provider](../how-to/providers-build-a-provider.md): Provider design.
-* [Routing layer](./routing-layer-http-runtime.md) and [Router reference](../reference/router-reference-light.md): HTTP dispatch.
-* [Maintenance mode](./maintenance-mode.md): The maintenance guard in the HTTP boot.
-* [JobRunner execution ownership](./JobRunner-execution-ownership.md): Work started in HTTP and run in CLI.
+* [Demo provider guide tree](https://github.com/citomni/demo-provider#readme): Provider design, with the Registry rules in [`src/Boot/README.md`](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md).
+* [Routing](https://github.com/citomni/http#routing) in the `citomni/http` README: HTTP dispatch.
+* [Maintenance mode](https://github.com/citomni/http#maintenance-mode) in the `citomni/http` README: The maintenance guard in the HTTP boot.
+* [JobRunner execution ownership](https://github.com/citomni/jobrunner/blob/main/docs/execution-ownership.md): Work started in HTTP and run in CLI.
 * Package READMEs: [`citomni/kernel`](https://github.com/citomni/kernel#readme), [`citomni/http`](https://github.com/citomni/http#readme), [`citomni/cli`](https://github.com/citomni/cli#readme).

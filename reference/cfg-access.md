@@ -235,6 +235,6 @@ R1, R3, R4, R7, and R8 are verified by review, because no test or check decides 
 ## Related documents
 
 * [Runtime modes, 5.2 Configuration](../concepts/runtime-modes.md#52-configuration): How the merged tree is built.
-* [Reading cfg](../how-to/services-authoring-registration-usage.md#reading-cfg): Service-authoring summary of these rules.
-* [Build a provider](../how-to/providers-build-a-provider.md): Shipping Registry baselines.
+* [Cfg in the provider guide tree](https://github.com/citomni/demo-provider/blob/main/src/README.md#cfg): Summary of these rules for package code.
+* [Registry guide](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md): Shipping Registry baselines.
 * [CitOmni Coding & Documentation Conventions](../contribute/CONVENTIONS.md): Organization-wide summary.

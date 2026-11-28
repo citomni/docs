@@ -49,7 +49,7 @@ A task that spans packages but is mostly one package's concern, such as authenti
 
 ## 4. What citomni/docs holds
 
-citomni/docs is the entry point for understanding, using and developing CitOmni as one framework. It is authoritative for the contracts and standards it owns, and the map to everything else. It ties together the documentation that packages and guide trees own; it does not replace it.
+citomni/docs is the entry point for understanding, using and developing CitOmni as one framework. It is authoritative for the contracts and standards it owns, and the map to everything else. It ties together the documentation that packages and guide trees own; it does not replace it. It describes only repositories in the CitOmni organization; a package outside the organization is documented in its own repository.
 
 | Path | Holds |
 |---|---|
@@ -116,7 +116,7 @@ A signal becomes a finding only when someone has read the document at that spot.
 
 ## 10. Paths
 
-Paths in citomni/docs are API: AI instructions, presets and other repositories cite them. A document that is moved or removed while it has known inbound links leaves a stub that names its new home.
+Paths in citomni/docs are API: AI instructions, presets and other repositories cite them. A document that is moved or removed while it has known inbound links leaves a stub that names its new home. A stub starts with the line `<!-- stub -->`, so that tooling can tell it from a document.
 
 ---
 
