@@ -212,7 +212,7 @@ Associative config arrays are merged recursively and later values win. List arra
 
 A direct read raises `OutOfBoundsException` at the first missing key, at any depth. `??` and `isset()` check every node on the path and never throw on a missing key, so they hide it. Choose the form by who owns the path:
 
-- Own cfg, a path the package's Registry ships or a key the app defines in its own config files: read it directly, with no `??`, `isset()`, `empty()` or `?->`. A package ships a baseline for every path it reads; a missing baseline is fixed in the Registry, not at the call site.
+- Own cfg, a path the package's Registry ships or a key the app defines in its own config files: read it directly, with no `??`, `isset()`, `empty()` or `?->`. A package ships a baseline for every path it reads in its own part of the cfg tree (Cfg access R7); a missing baseline is fixed in the Registry, not at the call site.
 - An option over own cfg: `$this->options['key'] ?? $this->app->cfg->pkg->key`, with no further `?? <default>`.
 - App cfg read by a package, another package's cfg, or a path that exists in one mode only: `?? <default>`. Use `isset()` only to branch on whether a node exists.
 - A runtime-chosen key in an own map, such as a profile or storage name: `?? null`, then a specific exception.

@@ -192,7 +192,7 @@ $value = $this->app->cfg->service_name->allowed_hosts;
 $allowedHosts = $value instanceof Cfg ? $value->toArray() : $value;
 ```
 
-**R7.** A package ships a baseline for every path it reads: in `CFG_COMMON`, or in `CFG_HTTP` or `CFG_CLI` when only that mode reads it. A missing baseline is fixed in the Registry (R1).
+**R7.** A package ships a baseline for every path it reads in its own part of the cfg tree: in `CFG_COMMON`, or in `CFG_HTTP` or `CFG_CLI` when only that mode reads it. The package's part is every root it ships, except the shared roots `security` and `locale`; under those, it is every second-level key the package ships. A missing baseline is fixed in the Registry (R1).
 
 **R8.** Never write to cfg. B18-B22 describe what happens when code tries.
 
