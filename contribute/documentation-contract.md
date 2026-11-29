@@ -100,6 +100,7 @@ A pass checks a document against a repository by reading the listed paths of tha
 - Write a decision record when a decision had real alternatives, when its reason is not evident from the code, or when it rejects a solution that would otherwise seem obvious. Other decisions need no record.
 - A decision record states the context, the decision, the rejected alternatives and the consequences. It records why, links to where the rule lives, and does not restate the rule.
 - A decision record is placed by section 3: A decision about one package goes in that package's `docs/decisions/`, and a cross-package decision in `decisions/` of citomni/docs. It is delivered with the change that carries out the decision: In the same commit when both are in one repository, otherwise in a coordinated commit.
+- A decision record is named `NNNN-slug.md`. `NNNN` is the next number after the highest in its folder, with four digits from `0001`, and the slug is a few lowercase words for the decision, joined by hyphens. A number is never reused, and a record keeps its file name when it is corrected or superseded.
 - A changed decision gets a new record that supersedes the old one.
 
 ## 9. Drift signals

@@ -19,14 +19,15 @@ Persistence is explicit SQL in Repositories, run through the deliberately small 
 
 ## Rejected alternatives
 
-- **An ORM**, as data mapper or active record. Besides its runtime cost, its objects hide what happens: A property read can run a query through lazy loading, and a reviewer has to reconstruct object state to know what a value is.
+- **An ORM**, as data mapper or active record. Lazy loading can run a query behind a property read, and a reviewer has to reconstruct object state to know what a value is. CitOmni wants every query visible where it runs and every shape readable in PHPDoc, and does not pay an ORM's runtime cost by default.
 - **A query builder or generic CRUD methods in BaseRepository.** BaseRepository is a thin anchor that standardizes the constructor, not an abstraction that hides SQL behind a generic API.
 
 ## Consequences
 
+- Developers write and maintain the SQL and the casting of results by hand. CitOmni accepts that work in exchange for control over every query, data shape and round trip.
 - Every query sits in one layer, is written for its callers and runs only when a Repository method is called. It can fetch just the columns they need, and repeated queries and needless round trips show up in review.
 - There is no unit of work. Every write is an explicit call, and a transaction is opened explicitly, by the Operation when it spans a workflow.
-- PHP does not enforce an array shape. The documented shape and review keep it stable, and a Repository casts raw values before they leave it.
+- PHP does not enforce an array shape; the documented shape and review keep it stable.
 
 ## Where the rule lives
 

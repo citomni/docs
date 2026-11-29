@@ -27,7 +27,7 @@ An Operation is not a mandatory layer. It is written only where it earns its exi
 
 ## Consequences
 
-- There are two legitimate paths through the code, adapter to Repository and adapter to Operation, and the choice is made per feature against the cases in the guide. An Operation that only wraps one call is a finding in review.
+- There are two legitimate paths through the code, adapter to Repository and adapter to Operation, and the choice is made per feature against the cases in the guide. An Operation that merely forwards a Repository call without adding domain behavior is a finding in review.
 - A workflow is written once. Controllers, Commands and job handlers call the same Operation and turn its result into their own output.
 - The boundaries rest on the guides, naming and review, not on the type system. Nothing in PHP stops an Operation from reading the session or running SQL.
 

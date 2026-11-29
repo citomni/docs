@@ -15,18 +15,19 @@ Most code needs collaborators, such as cfg, the database and the log, and PHP bu
 
 ## Decision
 
-The `App` is the one object that App-aware code is given. It holds the merged cfg and the service map. Code asks it for a service by id, and the service is created on first use and reused for the rest of the request or process. Classes that are not services, such as Operations and Repositories, are created with `new` by their caller, which passes the `App` on. This is the service locator pattern: Code fetches its collaborators instead of having them injected.
+The `App` is the one object that App-aware code is given. It holds the merged cfg and the service map. Code asks it for a service by id, and the service is created on first use and reused for as long as that `App` lives, which is normally one request or one CLI process. Classes that are not services, such as Operations and Repositories, are created with `new` by their caller, which passes the `App` on. This is the service locator pattern: Code fetches its collaborators instead of having them injected.
 
 ## Rejected alternatives
 
-- **A DI container with constructor injection.** It adds a constructor parameter for every collaborator, in the strict form an interface too, by default builds a class's collaborators whether the call needs them or not, and moves the wiring out of the code that a reviewer reads. A [study from March 2026](../research/transport-agnostic-action-layering-2026-03-09.md) expected it to cost more memory and time at request start than direct instantiation.
-- **Narrow constructors per layer**, such as a Repository that gets only a database connection. A layer's boundary is its responsibility, not what its constructor withholds, and through the `App` every Repository shares one connection per request or process and reads its cfg without further wiring.
+- **A DI container with constructor injection.** Every class declares its collaborators and the container wires them, so the wiring lives in the container instead of in the code that a reviewer reads. Lazy and compiled containers keep the runtime cost down, but bring machinery of their own. CitOmni reaches collaborators through one shared `App` instead, with explicit service access on demand and no per-class wiring.
+- **Narrow constructors per layer**, such as a Repository that gets only a database connection. A layer's boundary is its responsibility, not what its constructor withholds, and through the `App` every Repository shares one db service and reads its cfg without further wiring.
 
 ## Consequences
 
-- An unused service is never constructed, and a used one is constructed once.
+- An unused service is never constructed, and a used one is constructed once per `App`.
 - The call graph shows at the call site: `new` for an Operation or a Repository, an id for a service.
 - A class's collaborators are not in its signature, and the type system does not stop an Operation from using an HTTP-only service. The guides name the services a layer must not use, and review enforces it.
+- App-aware classes depend on CitOmni's `App`, which ties them to the framework. A [study from March 2026](../research/transport-agnostic-action-layering-2026-03-09.md) names that coupling as the price of the lower overhead.
 - A service is replaced through its id: An application maps the id to its own class, and a test registers a double under the id on an `App` double.
 
 ## Where the rule lives

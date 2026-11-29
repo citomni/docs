@@ -19,7 +19,7 @@ The wiring is declared in plain PHP arrays. A package declares its contribution 
 
 ## Rejected alternatives
 
-- **Autowiring by type or class name.** The wiring would follow from names and type hints instead of a reviewed map, and resolving it takes reflection, which the [design goals](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#design-goals) rule out.
+- **Autowiring by type or class name.** The wiring would follow from names and type hints instead of a reviewed map, and resolving it is reflection-driven discovery, whether a container does it at build time or at runtime, which the [design goals](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#design-goals) rule out.
 - **Scanning namespaces or directories.** The location of a file would become wiring: Moving a file would change what is registered.
 - **Attributes or annotations.** The wiring would be spread over the classes instead of kept in maps that are read in one place, and PHP reads attributes only through reflection.
 - **Packages that register themselves when installed.** Installing a package would change the application without a line in its own files. Instead, a package contributes nothing until the application lists its Registry.
@@ -27,7 +27,7 @@ The wiring is declared in plain PHP arrays. A package declares its contribution 
 ## Consequences
 
 - Every change to the wiring is a diff to a Registry or a config file, and the same sources always give the same result.
-- Boot reads constants and returned arrays, with no scanning, and the merged maps compile into plain PHP files that OPcache keeps.
+- Boot reads constants and returned arrays, with no scanning, and the merged maps can be compiled into plain PHP files that OPcache keeps.
 - Every service, route, command and package is registered by hand. A missing registration fails fast: An unknown service id throws instead of being searched for.
 - The merge order is part of the contract, with different precedence for cfg and for services, and a compiled map is used as it is until the caches are warmed again or cleared.
 

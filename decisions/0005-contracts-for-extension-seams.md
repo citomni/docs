@@ -15,11 +15,11 @@ In many PHP code bases a service comes with an interface, so that a container ca
 
 ## Decision
 
-An interface is written only for a deliberate extension seam: A documented point where other code implements it or types against it. Such an interface is a Contract. It lives in a folder of its own and is treated as public API.
+Interfaces are not written by default. A deliberate, documented extension seam, where other code implements an interface or types against it, gets a Contract: An interface in a folder of its own, treated as public API. An interface that belongs to one layer's own pattern stays in that layer's folder.
 
 ## Rejected alternatives
 
-- **An interface for every service, or at every layer boundary**, as dependency inversion in Clean Architecture would have it. With one implementation it adds a file and an indirection but no seam, and interfaces are not free to execute or to maintain. Abstraction at every boundary is the ceremony that CitOmni's performance goals rule out.
+- **An interface for every service, or at every layer boundary**, as dependency inversion in Clean Architecture would have it. An interface that merely mirrors one concrete class adds a declaration and a contract to maintain, but no seam. CitOmni writes concrete classes until an abstraction serves an identified purpose.
 - **Interfaces made only for tests.** A test replaces a service through its id on an `App` double, so it needs no interface of its own.
 
 ## Consequences
