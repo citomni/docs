@@ -133,9 +133,10 @@ require __DIR__ . '/../vendor/autoload.php';
    6. Define `CITOMNI_PUBLIC_ROOT_URL` when the entry point did not. In `dev` it is an absolute `http.base_url` or detected from the request. In every other environment an absolute `http.base_url` is required, and boot throws without one.
    7. Pass `http.trusted_proxies` to the `request` service when it is an array.
 3. Reject a POST whose declared `Content-Length` exceeds `post_max_size` with status 413, through `errorHandler->httpError()`.
-4. `$app->maintenance->guard()`.
-5. `$app->router->run()`. Status 404 and 405 go through the error handler.
-6. With `?_perf` in the query string, append an HTML comment with elapsed time, memory, and included-file count. Outside `prod` it also lists the included files.
+4. Reject a request whose browser context the Fetch Metadata policy does not allow with status 403, through `errorHandler->httpError()`. The check runs only when `security.fetch_metadata.enabled` is true; see [Global Fetch Metadata policy](https://github.com/citomni/http#global-fetch-metadata-policy) in the `citomni/http` README.
+5. `$app->maintenance->guard()`.
+6. `$app->router->run()`. Status 404 and 405 go through the error handler.
+7. With `?_perf` in the query string, append an HTML comment with elapsed time, memory, and included-file count. Outside `prod` it also lists the included files.
 
 ### 4.3 CLI boot
 
