@@ -393,6 +393,8 @@ For packages following that guide:
 - Tests report `PASS`, `FAIL`, and applicable `SKIP` checks and end with the guide's required summary format.
 - Database integration suites use isolated, disposable databases, not application or production data.
 - Optional multi-process checks follow the documented `CITOMNI_TEST_PARALLEL` opt-in.
+- Only apps have a `vendor/`, and `composer install` never runs in a package root. Suites load other packages only from the directory in `CITOMNI_TEST_VENDOR`.
+- A suite whose packages are missing from that directory reports one `SKIP` line; a database server that is down is a failure.
 - A regression test should demonstrably fail against the version without the fix it protects.
 
 The exact repository's supported commands and test files still matter. Do not claim a suite passed unless it was actually run. When a test cannot be executed, document the constraint; do not convert a missing prerequisite into a fictitious success.
