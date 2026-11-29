@@ -98,6 +98,7 @@ Resource efficiency is an architectural objective in CitOmni, not a separate fea
 | Write a file of a given kind | The guides for its path: [Looking up a guide](https://github.com/citomni/demo-app#looking-up-a-guide) |
 | Read cfg in code | [Cfg Access](./reference/cfg-access.md) |
 | Understand boot, modes and caches | [Runtime Modes](./concepts/runtime-modes.md) |
+| Understand why CitOmni has no DI container, ORM or autowiring | [decisions/](./decisions/README.md) |
 | Run long work outside the HTTP request | [citomni/jobrunner](https://github.com/citomni/jobrunner) |
 | Measure performance | [Green by Design](./concepts/green-by-design.md) |
 | Write tests | [CitOmni Testing Guide](./contribute/testing-guide.md) |
@@ -136,6 +137,14 @@ Every fact has one home, and the [CitOmni Documentation Contract](./contribute/d
 - [CitOmni Coding & Documentation Conventions](./contribute/CONVENTIONS.md)
 - [CitOmni Documentation Contract](./contribute/documentation-contract.md)
 - [CitOmni Testing Guide](./contribute/testing-guide.md)
+
+### [decisions](./decisions/README.md)
+
+- [ADR 0001: The App as service locator instead of a DI container](./decisions/0001-app-as-service-locator.md)
+- [ADR 0002: Explicit maps instead of autowiring and discovery](./decisions/0002-explicit-maps.md)
+- [ADR 0003: Arrays instead of an ORM](./decisions/0003-arrays-not-orm.md)
+- [ADR 0004: An Operation only when it earns its existence](./decisions/0004-operation-when-it-earns-it.md)
+- [ADR 0005: Contracts only at deliberate extension seams](./decisions/0005-contracts-for-extension-seams.md)
 
 ### [reference](./reference/README.md)
 
