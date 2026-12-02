@@ -70,7 +70,7 @@ $app = new \CitOmni\Kernel\App(CITOMNI_APP_PATH . '/config', \CitOmni\Kernel\Mod
 | Dispatcher service | `router` (`CitOmni\Http\Service\Router`) | `runner` (`CitOmni\Cli\Service\Runner`) |
 | Adapter base class | `CitOmni\Kernel\Controller\BaseController` | `CitOmni\Kernel\Command\BaseCommand` |
 | Error handler (`errorHandler`) | `CitOmni\Http\Service\ErrorHandler` | `CitOmni\Cli\Service\ErrorHandler` |
-| Failure output | Error page or JSON response; the request ends with `exit(0)` | Plain text on STDERR; the process ends with `exit(1)` |
+| Failure output | Error page or JSON response while headers are unsent; the request ends | Plain text on STDERR; exit code 1, or PHP's status 255 after a fatal error |
 | Error logs | `http_err_*.jsonl`, `http_router_*.jsonl`, `http_request.jsonl` | `cli_err_*.jsonl` |
 | PHP intl extension | Required; boot throws without it | Optional; the ICU locale is set when intl is loaded |
 | Cache files | `var/cache/cfg.http.php`, `var/cache/routes.http.php`, `var/cache/services.http.php` | `var/cache/cfg.cli.php`, `var/cache/commands.cli.php`, `var/cache/services.cli.php` |
@@ -166,7 +166,7 @@ Run it as `php bin/citomni <command>`. `\CitOmni\Cli\Kernel::run(string $configD
    2. `$app->errorHandler->install()`, when an `errorHandler` service is registered.
    3. `Runtime::configure($app->cfg)`, as in HTTP.
 2. `$app->runner->run($argv)`. `$argv[1]` names the command. Without a command, or with `list`, the runner prints the command list and returns 0. An unknown command writes to STDERR and returns 2.
-3. `exit()` with the returned code: `0` for success, `1` for failure, `2` for a usage error (`BaseCommand::SUCCESS`, `FAILURE`, and `USAGE`). Uncaught exceptions and fatal errors end the process with `1` through the CLI error handler.
+3. `exit()` with the returned code: `0` for success, `1` for failure, `2` for a usage error (`BaseCommand::SUCCESS`, `FAILURE`, and `USAGE`). An uncaught exception ends the process with `1` through the CLI error handler, and a fatal error with PHP's status `255`; see [Failures](./failures.md#what-the-error-handler-does).
 
 The CLI boot has no output buffering, no maintenance guard, no public URL resolution, no trusted proxies, and no intl requirement.
 
@@ -419,7 +419,7 @@ The [`citomni/cli` README](https://github.com/citomni/cli#cache-operations) and 
 * **Cfg trees differ per mode.** The HTTP baseline ships `http`, `error_handler`, `session`, `cookie`, `security`, `view`, `maintenance`, `webhooks`, and `nonce`. The CLI baseline ships only `error_handler`. In CLI mode, `$app->cfg->session` throws `\OutOfBoundsException` unless a provider or the app adds `session`. Shared code reads such paths with `??`.
 * **Capability helpers see only the current mode.** `hasService()`, `hasAnyService()`, `hasPackage()`, and `hasNamespace()` inspect the service map and dispatch map of the current `App`. A package that contributes only CLI commands is invisible to `hasPackage()` in HTTP mode.
 * **`CITOMNI_PUBLIC_ROOT_URL` exists in HTTP only after boot.** The HTTP kernel defines it in step 2.6 when the entry point did not. Config files are evaluated earlier, in step 2.2 when no cfg cache exists, so they can rely on the constant only where the entry point defines it, and the `dev` scaffolds of `public/index.php` and `bin/citomni` do not. In CLI mode it exists only when `bin/citomni` defines it, so shared code that builds absolute URLs depends on the entry point.
-* **Long-running CLI processes catch per iteration.** The CLI error handler treats every exception that reaches it as fatal and ends the process with exit code 1. A worker that must survive a failed item catches the exception inside its loop.
+* **Long-running CLI processes catch per iteration.** The CLI error handler treats every exception that reaches it as fatal and ends the process with exit code 1. A worker that must survive a failed item catches the exception inside its loop; see [Failures](./failures.md#long-running-processes-and-jobs).
 * **Long work leaves HTTP.** An HTTP request runs to completion inside one script execution. `citomni/jobrunner` enqueues a job from HTTP and executes it in a CLI process through `bin/citomni`. See [JobRunner execution ownership](https://github.com/citomni/jobrunner/blob/main/docs/execution-ownership.md).
 
 ---
@@ -435,7 +435,7 @@ CitOmni runs in two execution shapes, and each mode matches one of them:
 | Unit of work | One request per script execution | One command per process |
 | Input | Superglobals: Server variables, query, body, cookies, files | `argv` |
 | Output | Status line, headers, body | STDOUT, STDERR, exit code |
-| Failure | Error page or JSON response, logged; the request ends | Message on STDERR, logged; exit code 1 |
+| Failure | Error page or JSON response while headers are unsent, logged; the request ends | Message on STDERR, logged; exit code 1, or 255 after a fatal error |
 | Typical host | PHP-FPM behind a web server, Apache mod_php | Shell, cron, deploy scripts, worker processes |
 
 The shapes differ in input, output, failure semantics, and lifecycle, which is why each has its own kernel, dispatcher, and error handler. Everything else is built inside one of them. JSON APIs, webhooks, and HTML pages are HTTP routes. Scheduled tasks, imports, deploy steps, and workers are CLI commands. Capabilities that both need are services, operations, or providers.
@@ -446,7 +446,7 @@ A new mode needs a new execution shape: Its own input model, output model, failu
 
 ### 8.3 Limits of the HTTP kernel
 
-The HTTP kernel is written for the shared-nothing model of PHP. It defines `CITOMNI_PUBLIC_ROOT_URL` as a process constant, the `request` service reads superglobals, services live as long as the `App`, and the error handler ends the request with `exit(0)`. Persistent application servers that serve many requests per process, such as Swoole, RoadRunner, or FrankenPHP in worker mode, do not fit that model. Supporting one would take a different HTTP adapter, and it would still be HTTP mode, not a new one.
+The HTTP kernel is written for the shared-nothing model of PHP. It defines `CITOMNI_PUBLIC_ROOT_URL` as a process constant, the `request` service reads superglobals, services live as long as the `App`, and, except after a fatal error, the error handler ends the request with `exit(0)`. Persistent application servers that serve many requests per process, such as Swoole, RoadRunner, or FrankenPHP in worker mode, do not fit that model. Supporting one would take a different HTTP adapter, and it would still be HTTP mode, not a new one.
 
 ---
 
@@ -471,6 +471,8 @@ CitOmni has two runtime modes because it runs in two execution shapes. The entry
 
 ## Related documents
 
+* [From Dispatch to Output](./dispatch-to-output.md): What happens after the router or the runner takes over.
+* [Failures](./failures.md): How each mode ends a failed request or process.
 * [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree: Layers and adapters.
 * [Demo provider guide tree](https://github.com/citomni/demo-provider#readme): Provider design, with the Registry rules in [`src/Boot/README.md`](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md).
 * [Routing](https://github.com/citomni/http#routing) in the `citomni/http` README: HTTP dispatch.

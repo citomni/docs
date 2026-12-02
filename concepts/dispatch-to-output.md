@@ -5,7 +5,7 @@
 ## Document metadata
 
 * **Authority:** Guidance
-* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`, `src/Http/Controller/README.md`, `src/Cli/Command/PublishArticleCommand.php`, `src/Cli/Command/README.md`, `src/Operation/PublishArticle.php`, `src/Operation/README.md`, `src/Policy/PublishingPolicy.php`, `src/Policy/README.md`, `src/Repository/ArticleRepository.php`, `src/JobRunner/README.md`, `config/citomni_http_routes.dev.php`, `config/citomni_cli_commands.php`, `templates/public/drafts.html`, `tests/articles/database.php`; `citomni/http`: `src/Kernel.php`, `src/Service/Router.php`, `src/Service/Response.php`, `src/Service/TemplateEngine.php`, `src/Service/ErrorHandler.php`, `README.md`; `citomni/cli`: `src/Kernel.php`, `src/Service/Runner.php`, `src/Service/ErrorHandler.php`, `README.md`; `citomni/kernel`: `src/Controller/BaseController.php`, `src/Command/BaseCommand.php`, `src/Operation/BaseOperation.php`; `citomni/jobrunner`: `src/Operation/ExecuteRunningJob.php`, `README.md`; `citomni/docs`: `concepts/runtime-modes.md`
+* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`, `src/Http/Controller/README.md`, `src/Cli/Command/PublishArticleCommand.php`, `src/Cli/Command/README.md`, `src/Operation/PublishArticle.php`, `src/Operation/README.md`, `src/Policy/PublishingPolicy.php`, `src/Policy/README.md`, `src/Repository/ArticleRepository.php`, `src/JobRunner/README.md`, `config/citomni_http_routes.dev.php`, `config/citomni_cli_commands.php`, `templates/public/drafts.html`, `tests/articles/database.php`; `citomni/http`: `src/Kernel.php`, `src/Service/Router.php`, `src/Service/Response.php`, `src/Service/TemplateEngine.php`, `src/Service/ErrorHandler.php`, `README.md`; `citomni/cli`: `src/Kernel.php`, `src/Service/Runner.php`, `README.md`; `citomni/kernel`: `src/Controller/BaseController.php`, `src/Command/BaseCommand.php`, `src/Operation/BaseOperation.php`; `citomni/jobrunner`: `README.md`; `citomni/docs`: `concepts/runtime-modes.md`
 * **Verified:** `citomni/demo-app@a51242f` (2026-11-29); `citomni/http@ed9377c` (2026-11-29); `citomni/cli@b6b7017` (2026-11-29); `citomni/kernel@22824cd` (2026-11-29); `citomni/jobrunner@e90cc50` (2026-11-29); `citomni/docs@7023af0` (2026-11-29)
 
 ---
@@ -90,7 +90,7 @@ How to choose a mode and write a handler: [`src/JobRunner/`](https://github.com/
 
 ## When something fails
 
-This document follows the outcomes that the code expects. An explicit `httpError()`, an exception that no adapter catches and a fatal error end in the mode's error handler, which logs them; the request or the process then ends. See [Error handling and diagnostics](https://github.com/citomni/http#error-handling-and-diagnostics) in the `citomni/http` README and [Error handling](https://github.com/citomni/cli#error-handling) in the `citomni/cli` README. Jobs differ: JobRunner catches an exception that a job handler throws, marks the job failed and stores the error for `GetJobStatus`. Which failures an adapter may catch is in the Failures section of the [Controller](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/README.md#failures) and [Command](https://github.com/citomni/demo-app/blob/main/src/Cli/Command/README.md#failures) guides.
+This document follows the outcomes that the code expects. What happens when something fails, in a request, in a command or in a job, is described in [Failures](./failures.md).
 
 ---
 
