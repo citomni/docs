@@ -289,7 +289,7 @@ exit($failed === 0 ? 0 : 1);
 
 ### In an app
 
-A package's runner runs the suites of that package in its own checkout. An app can run its own suites and then the suites of the packages it installs with one runner. That runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value, and runs each package's `tests/run.php` as one entry under a `== <vendor>/<package>` heading. [Package suites](https://github.com/citomni/demo-app/blob/main/tests/README.md#package-suites) in citomni/demo-app describes such a runner and its arguments.
+A package's runner runs the suites of that package in its own checkout. An app runs its own suites and then the suites of the packages it installs with one runner. That runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value, and runs each package's `tests/run.php` as one entry under a `== <vendor>/<package>` heading. [citomni/kernel](https://github.com/citomni/kernel#app-test-runner) ships it as the app's `tests/run.php`, which citomni/installer writes, so an app neither copies nor commits it; in prod, the file runs no suite. [Package suites](https://github.com/citomni/demo-app/blob/main/tests/README.md#package-suites) in citomni/demo-app describes the runner, its arguments and the app's list of vendors.
 
 ## Shared environment variables
 
