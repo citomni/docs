@@ -4,6 +4,15 @@ This guide defines how CitOmni code is documented in PHPDoc and inline comments.
 
 Code documentation has two readers: Someone who changes the code, and someone who relies on it without reading the body. Either may be new to the code base, and either may be an AI session that sees nothing but the file. Every rule below serves one goal: Documentation that is true when it is written and stays true without separate maintenance.
 
+## Document metadata
+
+* **Authority:** Binding
+* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`; `citomni/demo-provider`: `src/README.md`, `src/Support/LocalTime.php`, `src/Boot/Registry.php`, `tests/notices/run.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `contribute/documentation-contract.md`
+* **Verified:** `citomni/demo-app@6f4cefa` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/docs@f5a9767` (2026-12-03)
+* **Audience:** Everyone who writes or reviews PHPDoc and inline comments in CitOmni code
+
+---
+
 ## Standards
 
 PHP-FIG's [PSR-5](https://github.com/php-fig/fig-standards/blob/master/proposed/phpdoc.md) (PHPDoc) and [PSR-19](https://github.com/php-fig/fig-standards/blob/master/proposed/phpdoc-tags.md) (PHPDoc tags) are drafts, not accepted standards. CitOmni follows their syntax for DocBlocks and tags.
@@ -39,11 +48,11 @@ When a fact is missing at its home, add it there instead of repeating it in ever
 
 PHPDoc states what a caller can rely on. An inline comment explains why a specific line looks the way it does.
 
-Test: A refactor that keeps the behavior must not require a PHPDoc change. If it does, the PHPDoc described implementation.
+Test: A refactor that keeps the behavior must not require a PHPDoc change, except where it renames an element that the PHPDoc refers to. If it does, the PHPDoc described implementation.
 
 ### Plain text
 
-Write PHPDoc as plain text. Backticks are not required.
+Write PHPDoc as plain text, without backticks.
 
 Tools may render descriptions as Markdown, so avoid paired `*` and text that looks like HTML, such as `<select multiple>`, which a renderer swallows. Typography follows the conventions: ASCII punctuation and `->` for arrows.
 
@@ -77,8 +86,9 @@ Leave out:
 - Summaries of member behavior, such as "every action except X does Y".
 - Lists of collaborators, members, routes or cfg keys.
 - Facts readable from the declaration just below, such as `final` or the base class.
+- General layer rules, such as "no SQL here". The guides of the layers own them, and copies drift.
 
-Example, from [citomni/demo-app](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/ArticleController.php):
+From [`src/Http/Controller/ArticleController.php`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L25-L34) in `citomni/demo-app@6f4cefa`:
 
 ```php
 /**
@@ -102,7 +112,7 @@ A method PHPDoc tells a caller what it can rely on beyond the signature.
  * <One-line summary, imperative.>
  *
  * <Purpose and context. Prose. Mandatory when the method changes state, has more than two
- * outcomes or coordinates several collaborators; optional otherwise.>
+ * outcomes or coordinates several domain collaborators; optional otherwise.>
  *
  * Behavior: <optional when the summary and tags already say everything>
  * - <Outcome or guarantee the caller can rely on>
@@ -130,11 +140,11 @@ A method PHPDoc tells a caller what it can rely on beyond the signature.
     - changes state,
     - has more than two outcomes,
     - coordinates several domain collaborators. Repositories, Policies, Operations and Services with domain logic count. Transport services such as `response`, `tplEngine` or `flash` do not.
-- **Behavior:** Observable outcomes and guarantees: Status codes and shapes, side effects, state transitions, ordering and concurrency. Not the steps the body takes. Optional when the summary and tags already say everything.
+- **Behavior:** Observable outcomes and guarantees: Status codes and shapes, side effects, state transitions, ordering and concurrency. Not the steps the body takes. Optional when the summary and tags already say everything. Failures that the global error handler owns, such as a database error, are not outcomes: Behavior leaves them out, as `@throws` does, unless the method guarantees what such a failure leaves behind, such as a rollback.
 - **Notes:** Caveats, performance, determinism and environment assumptions that are not evident from the method itself.
 - **Typical usage:** Only for public methods that code calls directly. Never on dispatch targets: Controller actions, Command `execute()` and job handlers are called by the Router, the Runner or the JobRunner.
 
-A method PHPDoc does not repeat the class's Rules.
+A section that has nothing to say is left out. A method PHPDoc does not repeat the class's Rules.
 
 ### Tags
 
@@ -151,7 +161,7 @@ A method PHPDoc does not repeat the class's Rules.
 
 ### Examples
 
-A small method needs only the summary and its tags:
+A small method needs only the summary and its tags. From [`ArticleController::index()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L55-L59) in `citomni/demo-app@6f4cefa`:
 
 ```php
 	/**
@@ -161,7 +171,7 @@ A small method needs only the summary and its tags:
 	 */
 ```
 
-A method whose contract depends on a callee points to it instead of copying it:
+A method whose contract depends on a callee points to it instead of copying it. From [`ArticleController::show()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L95-L105) in `citomni/demo-app@6f4cefa`:
 
 ```php
 	/**
@@ -177,7 +187,7 @@ A method whose contract depends on a callee points to it instead of copying it:
 	 */
 ```
 
-A method that changes state and has several outcomes gets a description and a full Behavior section:
+A method that changes state and has several outcomes gets a description and a full Behavior section. From [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L208-L229) in `citomni/demo-app@6f4cefa`:
 
 ```php
 	/**
@@ -199,7 +209,7 @@ A method that changes state and has several outcomes gets a description and a fu
 	 * - Publishes without access control. Route it only where every client may publish.
 	 *
 	 * @param  string  $id  Article id as captured by the route.
-	 * @return void
+	 * @return never
 	 * @see \App\Operation\PublishArticle::execute()  The statuses behind the flash messages.
 	 */
 ```
@@ -212,7 +222,7 @@ Constructors follow the method rules, with three differences:
 - **Own properties are not state changes.** Setting the object's own properties does not make the description mandatory, so most constructors need only the summary and the tags.
 - **No Typical usage.** How a class is instantiated belongs to the layer conventions.
 
-Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules.
+Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules. From [`LocalTime::__construct()`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/src/Support/LocalTime.php#L43-L50) in `citomni/demo-provider@427e961`, tested by [`tests/notices/run.php`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/tests/notices/run.php):
 
 ```php
 	/**
@@ -220,13 +230,14 @@ Every parameter still gets `@param`, promoted ones included, also when the const
 	 *
 	 * @param  App  $app  App whose cfg may hold locale.timezone.
 	 * @throws \DateInvalidTimeZoneException  When cfg locale.timezone is not a valid timezone.
+	 * @see \CitOmni\Kernel\Runtime::configure()  Gives PHP its timezone from the same key.
 	 */
 	public function __construct(App $app) {
 ```
 
 ## Constants, enum cases and properties
 
-Every constant, enum case and declared property gets a one-line PHPDoc. It states what the value means, not where it is used:
+Every constant, enum case and declared property gets a one-line PHPDoc. It states what the value means, not where it is used. From [`ArticleController`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L37-L38) in `citomni/demo-app@6f4cefa`:
 
 ```php
 	/** Maximum number of articles in each list. */
@@ -241,12 +252,12 @@ A promoted constructor property is covered by the constructor's `@param`.
 
 A cfg baseline is the home of its keys' meaning, as [The owner documents](#the-owner-documents) says. Every key that holds a value gets a comment; a key that only groups other keys needs none.
 
-- State what the value controls, its unit when it has one, and the accepted values when the type does not make them obvious.
+- State what the value controls, its unit when it has one, the accepted values when the type does not make them obvious, and what a special value means, such as `null` or `''`.
 - Put the comment at the end of the line, or above the key when it needs more than one line.
 - An entry in another package's cfg structure, such as a template variable, gets one comment on what it provides. The keys of that structure belong to their owner.
 - An app cfg file documents the keys it defines. When it overrides a package key, it does not repeat the meaning; a comment says why the app deviates, when that is not evident.
 
-Example, from [citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/src/Boot/Registry.php):
+From [`src/Boot/Registry.php`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/src/Boot/Registry.php#L47-L55) in `citomni/demo-provider@427e961`:
 
 ```php
 	/** Cfg baseline for both modes. */
@@ -270,7 +281,7 @@ Example, from [citomni/demo-provider](https://github.com/citomni/demo-provider/b
 ## Inline comments
 
 - Explain why at the line: A guard, an ordering rule, a deliberate deviation, or a security or performance choice.
-- A comment may state an assumption the code relies on. It must not describe another file's current state. When the assumption breaks, the code is wrong, and the comment points at the bug:
+- A comment may state an assumption the code relies on. It must not describe another file's current state. When the assumption breaks, the code is wrong, and the comment points at the bug, as in [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L254) of `citomni/demo-app@6f4cefa`:
 
   ```php
   // RESULT_REFUSED is the only status left; a new status needs its own branch.
@@ -305,15 +316,15 @@ Place an explanation, when needed, as a normal comment directly below the divide
 
 ## Review checklist
 
-- [ ] No statement can be made false by a diff that does not touch its element.
-- [ ] The class PHPDoc states role, purpose and scope, and rules. It has no member summaries or lists.
-- [ ] Every method PHPDoc has a summary, a description where it is mandatory, and Behavior as outcomes rather than steps.
-- [ ] Every method has `@param` and `@return`, except that constructors and destructors have no `@return`; `@throws` covers contractual exceptions; `@see` replaces copied behavior.
-- [ ] Every constant, enum case and declared property has a one-line PHPDoc, and every value key in a cfg baseline has a comment.
+- [ ] A statement that a diff elsewhere could make false is a requirement, a reference to a stable contract or an `@see` to its owner. Nothing describes another element's current state.
+- [ ] The class PHPDoc states role, purpose and scope, and rules. It has no member summaries, lists or general layer rules.
+- [ ] Every method PHPDoc has a summary, and a description where it is mandatory. Behavior, where present, lists outcomes rather than steps.
+- [ ] Every parameter has `@param`, promoted ones included. Every method has `@return`, except constructors and destructors. `@throws` covers contractual exceptions, and `@see` replaces copied behavior.
+- [ ] Every constant, enum case and declared property has a one-line PHPDoc, except a promoted property, and every value key in a cfg baseline has a comment.
 - [ ] Rationale sits inline at the line it explains, and assumptions are stated as assumptions.
 - [ ] Dividers mark distinct groups of members or phases, not length.
 - [ ] Nested lists use 4 spaces, and numbers mark order only.
-- [ ] Text is plain ASCII.
+- [ ] Text is plain, with ASCII punctuation and without backticks.
 
 ## Related documents
 
