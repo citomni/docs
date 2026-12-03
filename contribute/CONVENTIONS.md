@@ -1,21 +1,37 @@
 # CitOmni Coding & Documentation Conventions
 
-CitOmni uses explicit, deterministic PHP architecture to keep applications maintainable, fast, and economical with CPU, memory, and I/O. These conventions cover source code, documentation, tests, and shared design expectations across framework packages, providers, and applications.
+CitOmni uses explicit, deterministic PHP architecture to keep applications maintainable, fast, and economical with CPU, memory, and I/O. This document holds the standards that apply across every CitOmni repository: the guiding principles, how developer input and untrusted input are treated, security, performance, public contracts, documentation style, and what a change must bring with it.
 
-This is a **practical reference**, not a substitute for reading the code. The current implementation, the target repository's `composer.json`, and its documented public contracts govern actual behavior. Repository-specific requirements may add constraints; if older examples disagree with current source, correct the examples rather than adapting working code to outdated documentation.
+Rules with a narrower owner live with that owner, and this document links to them instead of repeating them:
 
-These conventions accompany the [organization-wide contribution guide](https://github.com/citomni/.github/blob/main/CONTRIBUTING.md), the [Testing Guide](testing-guide.md), and the guide trees [citomni/demo-app](https://github.com/citomni/demo-app) and [citomni/demo-provider](https://github.com/citomni/demo-provider).
+- How each kind of file is written, including layers, file layout, and code style: the guide trees [citomni/demo-app](https://github.com/citomni/demo-app) for applications and [citomni/demo-provider](https://github.com/citomni/demo-provider) for packages.
+- How a runtime mode is assembled, with its precedence rules and compiled caches: [Runtime Modes](../concepts/runtime-modes.md).
+- How code reads cfg: [Cfg Access](../reference/cfg-access.md).
+- PHPDoc and inline comments: the [CitOmni Code Documentation Guide](./code-documentation-guide.md).
+- Tests: the [CitOmni Testing Guide](./testing-guide.md).
+- Where documentation lives, what authority it has, and how it stays true: the [CitOmni Documentation Contract](./documentation-contract.md).
+- The contribution process, licensing, and security reporting: [citomni/.github](https://github.com/citomni/.github).
+
+A repository may add requirements of its own. Where a document and the source disagree, [Precedence](./documentation-contract.md#2-precedence) in the Documentation Contract applies.
+
+## Document metadata
+
+* **Authority:** Binding
+* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Operation/README.md`, `src/Contract/README.md`, `src/Http/Controller/admin-controller.md`, `src/Http/Controller/member-controller.md`; `citomni/demo-provider`: `src/README.md`, `src/Boot/README.md`; `citomni/kernel`: `src/App.php`; `citomni/http`: `README.md`; `citomni/.github`: `CONTRIBUTING.md`, `LICENSING.md`, `SECURITY.md`; `citomni/docs`: `LICENSE`, `contribute/documentation-contract.md`, `contribute/code-documentation-guide.md`, `contribute/testing-guide.md`, `reference/cfg-access.md`, `concepts/runtime-modes.md`, `concepts/packages-in-an-app.md`, `concepts/failures.md`, `concepts/green-by-design.md`, `decisions/`, `reports/2025-10-02-capacity-and-green-by-design.md`
+* **Verified:** `citomni/demo-app@6f4cefa` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/kernel@6a4dcff` (2026-12-03); `citomni/http@6d4288f` (2026-12-03); `citomni/.github@e555e1d` (2026-12-03); `citomni/docs@201ceca` (2026-12-03)
+* **Audience:** Everyone who writes or reviews code in a CitOmni repository
 
 ---
 
 ## Guiding principles
 
-- **Explicit over implicit.** Register services, providers, routes, and commands directly. Avoid reflective discovery, autowiring, and hidden execution paths.
+- **Explicit over implicit.** Register services, providers, routes, and commands directly. Avoid reflective discovery, autowiring, and hidden execution paths. [ADR 0002](../decisions/0002-explicit-maps.md) records why.
 - **Deterministic over surprising.** Make precedence, data shapes, failure behavior, and side effects predictable.
-- **Performance first, with evidence.** Avoid wasteful work; measure significant changes under representative conditions.
-- **Clear responsibility.** Keep transport, workflow orchestration, persistence, and reusable tooling in their appropriate layers.
+- **Performance first, with evidence.** Avoid wasteful work, and measure significant changes under representative conditions.
+- **Clear responsibility.** Keep transport, workflow decisions, persistence, and reusable tooling in their own layers.
 - **Small public contracts.** Prefer the simplest stable interface that satisfies a real requirement.
 - **Fail fast.** Do not silently substitute an undocumented behavior when a required dependency or invariant is missing.
+- **No paternalism.** Untrusted input is validated; what a developer deliberately writes is not restricted without a concrete reason. See [Developer input and untrusted input](#developer-input-and-untrusted-input).
 - **Green by Design.** Lower CPU demand, unnecessary allocations, I/O, and infrastructure consumption where it is technically and economically meaningful.
 
 Adding a layer, interface, cache, abstraction, or fallback is not automatically an improvement. Explain the problem it solves and the cost it introduces.
@@ -24,249 +40,91 @@ Adding a layer, interface, cache, abstraction, or fallback is not automatically 
 
 ## Language and PHP requirements
 
-- **PHP 8.5 or later** for current maintained CitOmni framework packages. Check each package's `composer.json` for its exact constraints and required extensions.
+- **PHP 8.5 or later** for the maintained CitOmni packages. Each package's `composer.json` states its exact constraints and required extensions. A PHP version that older documentation mentions is no reason to add compatibility code.
 - **English** for README files, technical documentation, PHPDoc, inline comments, diagnostic text intended for maintainers, and Git commit messages.
 - Application-facing translations, localized UI text, and external data may use the languages and character sets they require. Do not alter real multilingual content to enforce an English-only documentation convention.
-- Begin every PHP source file with `<?php` followed immediately by `declare(strict_types=1);`, before its license notice, namespace, imports, and declarations.
-- Use Composer dependencies and PSR-4 autoloading. CitOmni framework packages must be installed through Composer, not copied into an application's source tree.
-
-There is no general requirement to support PHP 8.2, 8.3, or 8.4 just because older project documentation mentions those versions.
+- CitOmni packages are Composer dependencies, autoloaded with PSR-4. They are installed through Composer, never copied into an application's source tree.
 
 ---
 
-## PHP naming and formatting
+## Code style
 
-| Element | Convention |
-|---|---|
-| Namespace and class names | PSR-4, `PascalCase` classes |
-| Methods | `camelCase` |
-| Variables and properties | `camelCase` |
-| Constants and enum cases | Use established package conventions; constants normally use `UPPER_SNAKE_CASE` |
-| Opening braces | K&R style, on the declaration or control-statement line |
-| Indentation | Tabs, not spaces |
-| Files | One clear responsibility; avoid unrelated declarations or side effects |
-| Return values and parameters | Prefer explicit types when they communicate a meaningful contract |
-| Strict types | `declare(strict_types=1);` immediately after `<?php` |
+The guide trees own the code style: [File layout](https://github.com/citomni/demo-app/blob/main/src/README.md#file-layout) and [Code style](https://github.com/citomni/demo-app/blob/main/src/README.md#code-style) in `src/README.md` of citomni/demo-app, and the same sections in [citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/src/README.md#code-style) for packages. In short: PSR-1 and PSR-4 naming, tabs and K&R braces, `declare(strict_types=1);` and the license header in a fixed order at the top of every file, global functions and constants called fully qualified, such as `\trim()` and `\PHP_EOL`, and no discovery, reflection-driven wiring, or work that the task does not need.
 
-Illustrative pure utility:
+### Extension and `final`
 
-```php
-<?php
-declare(strict_types=1);
+Classes are not `final`, so an application or another package can extend them. `final` is an exception that needs a concrete argument: Extension would break security, an invariant, or another explicit design requirement. When a final method is enough, the class stays open. The accepted exceptions are the concrete admin and member Controllers (see the [admin](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/admin-controller.md) and [member](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/member-controller.md) Controller variants) and every class in citomni/kernel except its abstract `Base*` classes, which are the extension points of the kernel. [Code style](https://github.com/citomni/demo-app/blob/main/src/README.md#code-style) in the guide trees has this rule.
 
-namespace Vendor\Package\Util;
+An existing `final` without a concrete argument is removed when a task changes its file anyway, or when it gets in the way of a task.
 
-class TextNormalizer {
-	/**
-	 * Normalize surrounding whitespace in a value.
-	 *
-	 * @param string $value Input value.
-	 * @return string Trimmed value.
-	 */
-	public static function normalize(string $value): string {
-		return trim($value);
-	}
-}
-```
-
-Classes are not `final`, so an application or another package can extend them. `final` is an exception that needs a concrete argument: extension would break security, an invariant or another explicit design requirement. When a final method is enough, the class stays open, like `MemberBaseController` in `citomni/authenticate`, whose final `init()` keeps a subclass from skipping the login check.
-
-Accepted exceptions:
-
-- Concrete admin and member controllers, which extend `AdminBaseController` (`citomni/admin`) and `MemberBaseController` (`citomni/authenticate`), are `final`.
-- Every class in `citomni/kernel` except its abstract `Base*` classes is `final`. The `Base*` classes are the extension points of the kernel.
-
-A `final` class that already exists elsewhere is not a conflict with this rule. Remove `final` when a task needs to extend that class, not as a side effect of other work.
-
-Conversely, do not create `protected` extension hooks or interfaces speculatively. A public extension point must have a reason and a documented contract.
-
-Do not reformat otherwise unrelated code in a functional change. A focused diff is easier to review and less likely to hide a regression.
+Do not add `protected` hooks or interfaces speculatively either: A public extension point needs a reason and a documented contract. [Contract](https://github.com/citomni/demo-app/blob/main/src/Contract/README.md) in the guide trees says when an interface earns its existence, and [ADR 0005](../decisions/0005-contracts-for-extension-seams.md) records why interfaces are rare.
 
 ### Source-file notices
 
-Keep file headers consistent with the **actual** repository, license, rights holder, and existing file history.
-
-A typical MIT-licensed CitOmni PHP source file begins with the PHP opening tag, strict types, and a short comment containing the appropriate copyright and SPDX notice. For example, a file **owned by the named rights holder** may include:
-
-```php
-<?php
-declare(strict_types=1);
-/*
- * SPDX-License-Identifier: MIT
- * Copyright (c) 2012-present Lars Grove Mortensen
- */
-
-namespace CitOmni\Kernel;
-```
-
-This is not a universal copyright template. Do not paste a fixed name, year, or `MIT` identifier into a different repository without verifying its `LICENSE` and notices. Documentation-only repositories such as `citomni/docs` use **CC BY-SA 4.0** under their own license; their license does not automatically apply to source files in MIT packages.
-
-See the [Licensing Overview](https://github.com/citomni/.github/blob/main/LICENSING.md) for the distinction between source-code licensing, documentation, third-party assets, and trademarks.
+The license header of a `CitOmni\*` source file, and the rule for other namespaces, are under [File layout](https://github.com/citomni/demo-app/blob/main/src/README.md#file-layout) in the guide trees. Keep headers consistent with the actual repository, license, rights holder, and file history, and check a repository's `LICENSE` and notices before you add a header to it. citomni/docs is licensed under [CC BY-SA 4.0](../LICENSE); that license does not extend to source files in MIT packages. The [Licensing Overview](https://github.com/citomni/.github/blob/main/LICENSING.md) separates source code, documentation, third-party assets, and trademarks.
 
 ---
 
-## CitOmni application layers
+## Architecture
 
-The application architecture uses focused responsibilities rather than a broad model layer or a general-purpose dependency injection container.
+[Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the guide trees lists the layers and the folder of each, and the README of each folder holds the rules of its layer. Three invariants hold everywhere:
 
-| Layer | Contract |
-|---|---|
-| HTTP Controller | HTTP transport adapter. Parse request input, handle CSRF/session and response shaping; no SQL or non-trivial business orchestration. |
-| CLI Command | CLI transport adapter. Parse arguments, format output, return exit codes; no SQL or non-trivial business orchestration. |
-| Operation | Transport-independent orchestration and decisions. May coordinate repositories and services; no SQL or transport response shaping. |
-| Repository | Persistence boundary. Own SQL and datastore I/O; no transport, mail delivery, or user-facing workflow decisions. |
-| Service | Reusable App-aware capability registered in the service map; no embedded domain SQL. |
-| Contract | Small, stable public interface intended for real external extension or typing. |
-| Policy | App-aware rules and policy-driven decisions. |
-| State | App-aware state contracts, keys, TTLs, and transitions. |
-| Support | Focused App-aware helper that is not a registered service or pure utility. |
-| Enum | Stable, bounded vocabulary for statuses, modes, and other value sets. |
-| Util | Pure computation, without App, config, mutable state, persistence, logging, network, or filesystem I/O. |
-| Exception | Transport-independent domain or application failure semantics. |
+1. SQL lives in Repositories. CLI test commands are the one exception.
+2. Transport shaping lives in adapters: Controllers, Commands, and job handlers.
+3. Operations own the decision graph of a workflow, and their results are domain-shaped arrays.
 
-**Architectural invariants**
-
-1. SQL and domain datastore access belong in Repositories. The infrastructure database service provides execution mechanics; it does not relocate application query ownership into Controllers or ordinary Services.
-2. HTTP and CLI transport concerns stay in Controllers and Commands.
-3. Non-trivial, reusable orchestration belongs in Operations.
-4. A Controller may delegate directly to a Repository for trivial CRUD when no Operation is justified.
-5. Add a layer only when it creates a concrete boundary, reuse benefit, or significant clarity.
-
-Operations are instantiated explicitly, for example `new SaveDocument($this->app)` inside a caller that owns the workflow; they are **not** registered as lazy App services merely because they use the App. A class under `src/Service/` must be an actual registered service, rather than an arbitrary place to put reusable code.
-
-The `citomni/kernel` package provides the shared App and base-class contracts, while `citomni/http`, `citomni/cli`, and providers own their respective runtime behavior.
+Trivial CRUD goes from the adapter straight to a Repository. An Operation is written where it earns its existence by the criteria of the [Operation guide](https://github.com/citomni/demo-app/blob/main/src/Operation/README.md), also when only one adapter calls it; [ADR 0004](../decisions/0004-operation-when-it-earns-it.md) records why. Operations and Repositories are created with `new` by their callers, which pass the App on, and are never registered as services ([ADR 0001](../decisions/0001-app-as-service-locator.md)). A class under `src/Service/` is a registered service, not a place for arbitrary reusable code.
 
 ---
 
-## Packages, providers, and registration
+## Packages and services
 
-Reusable CitOmni functionality belongs in focused Composer packages with explicit dependencies. A package should not acquire HTTP, CLI, database, or other capabilities merely because a possible consumer might someday need them.
+Reusable CitOmni functionality belongs in focused Composer packages with explicit dependencies. A package does not acquire HTTP, CLI, database, or other capabilities merely because a possible consumer might someday need them. At boot, it contributes to an app only through its Registry, which is pure data. [Packages in an App](../concepts/packages-in-an-app.md) explains what a package offers, what the app decides, and what the Registry cannot carry; [Providers](../concepts/runtime-modes.md#55-providers) in Runtime Modes lists the Registry constants, and the [Registry guide](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md) has the rules.
 
-### Provider Registry
+A registered service is created on first access and kept for the lifetime of its `App`. Keep its constructor cheap, and defer expensive I/O to the method that needs it unless the service contract requires otherwise. An unknown service id or a definition of the wrong shape is rejected with `\RuntimeException`; a failure while the service is constructed reaches the caller unchanged. Do not add parallel discovery, autowiring, or hidden fallback instantiation.
 
-A provider contributes declarative arrays through `src/Boot/Registry.php`. The consuming application explicitly registers that class in `config/providers.php`.
+Configuration, services, and dispatch maps are merged in a fixed order in which the application has the last word. [How App assembles a mode](../concepts/runtime-modes.md#5-how-app-assembles-a-mode) in Runtime Modes has the order and the merge rules, and [Compiled caches](../concepts/runtime-modes.md#6-compiled-caches) the cache files. Routes and commands are dispatch maps, never cfg or service entries.
 
-Supported contribution constants are:
-
-| Constant | Contribution |
-|---|---|
-| `MAP_COMMON` | Services shared by HTTP and CLI |
-| `MAP_HTTP`, `MAP_CLI` | Mode-specific services |
-| `CFG_COMMON` | Shared configuration defaults |
-| `CFG_HTTP`, `CFG_CLI` | Mode-specific configuration defaults |
-| `ROUTES_HTTP` | HTTP dispatch entries |
-| `COMMANDS_CLI` | CLI command dispatch entries |
-
-For a concrete new provider, declare only the constants it needs. A minimal illustrative registration looks like this:
-
-```php
-<?php
-declare(strict_types=1);
-
-namespace Vendor\Package\Boot;
-
-class Registry {
-	public const array MAP_COMMON = [
-		'exampleTool' => \Vendor\Package\Service\ExampleTool::class,
-	];
-}
-```
-
-The example describes a hypothetical provider; it does not assert that `exampleTool` is a standard CitOmni service ID.
-
-Do not use obsolete provider patterns such as `Boot/Services.php`, provider-owned vendor baselines in `Boot/Config.php`, `Boot/Routes::MAP`, or CLI `ROUTES_CLI`. HTTP routes and CLI commands are **dispatch maps**, not configuration entries.
-
-A Registry must have no side effects when loaded. Do not open database connections, fetch remote resources, scan folders, inspect the current HTTP request, or construct runtime services while declaring its contributions. Keep boot definitions stable and reviewable.
-
-### Service definitions and construction
-
-Service-map entries have exactly the following supported forms:
-
-```php
-'exampleTool' => \Vendor\Package\Service\ExampleTool::class
-```
-
-```php
-'exampleTool' => [
-	'class' => \Vendor\Package\Service\ExampleTool::class,
-	'options' => ['enabled' => true],
-]
-```
-
-A registered service is resolved lazily using `new Service($app)` or `new Service($app, $options)` and is memoized within that `App` instance. Keep constructors cheap. Defer expensive I/O until a method actually needs it, unless the service contract requires otherwise.
-
-An unknown service ID or an invalid definition fails explicitly with `RuntimeException`. Do not implement parallel discovery, autowiring, or hidden fallback instantiation paths.
-
-`$app->hasService('id')` checks service registration. `$app->hasPackage('vendor/name')` and `$app->hasNamespace('Vendor\\Package')` use CitOmni's registration-based detection and are **not** general-purpose Composer installation or autoloader probes.
-
-### Composition and precedence
-
-Configuration is assembled for the selected HTTP or CLI mode, from lowest to highest precedence:
-
-1. The vendor runtime Registry baseline.
-2. Provider configuration in `config/providers.php` order; within each provider, `CFG_COMMON` before `CFG_HTTP` or `CFG_CLI`.
-3. App common configuration in `config/citomni_cfg.php`, then its mode-specific counterpart.
-4. App common environment overlay, then its mode-specific environment overlay.
-
-Associative config arrays are merged recursively and later values win. List arrays are replaced rather than concatenated. An empty array merged into an associative array changes nothing, so a package that ships a map as `[]` for other packages to fill can come before or after them in `config/providers.php`. `$app->cfg` exposes the result as a read-only `Cfg` object, with nested associative arrays converted to `Cfg` and lists remaining arrays.
-
-A direct read raises `OutOfBoundsException` at the first missing key, at any depth. `??` and `isset()` check every node on the path and never throw on a missing key, so they hide it. Choose the form by who owns the path:
-
-- Own cfg, a path the package's Registry ships or a key the app defines in its own config files: read it directly, with no `??`, `isset()`, `empty()` or `?->`. A package ships a baseline for every path it reads in its own part of the cfg tree (Cfg access R7); a missing baseline is fixed in the Registry, not at the call site.
-- An option over own cfg: `$this->options['key'] ?? $this->app->cfg->pkg->key`, with no further `?? <default>`.
-- App cfg read by a package, another package's cfg, or a path that exists in one mode only: `?? <default>`. Use `isset()` only to branch on whether a node exists.
-- A runtime-chosen key in an own map, such as a profile or storage name: `?? null`, then a specific exception.
-
-```php
-// Inside citomni/authenticate, which ships authenticate.reauth.max_age_seconds:
-$maxAge = (int)$this->app->cfg->authenticate->reauth->max_age_seconds;
-
-// locale.timezone is app cfg; a package reads it with a default.
-$timezone = (string)($this->app->cfg->locale->timezone ?? 'UTC');
-```
-
-The complete behavior and rules are in [Cfg access](../reference/cfg-access.md).
-
-Service precedence is separate and also deterministic. Newer layers replace earlier registrations for the same service ID:
-
-1. Mode vendor baseline.
-2. Providers, with `MAP_COMMON` then the mode-specific map for each provider; later providers override earlier ones.
-3. `config/services.php`.
-4. `config/services_http.php` or `config/services_cli.php`.
-
-The implementation uses PHP array-union operations with the higher-precedence source on the left. The **left-hand value wins** for duplicate IDs; overall, the application has the final say.
-
-Dispatch maps have their own merge pipeline. HTTP uses the vendor and provider `ROUTES_HTTP` entries followed by app base and environment route files. CLI uses `COMMANDS_CLI` followed by app base and environment command files. Do not put routes or commands into configuration or service definitions merely to make them discoverable.
-
-When a contribution changes precedence, service IDs, config keys, routes, or command names, explain downstream impact and required migrations.
+Code reads cfg as [Cfg Access](../reference/cfg-access.md) requires: The read form follows from whether the path is own or foreign for the reading code (R1-R5), a list that may be empty is converted before use (R6), a package ships a baseline for every path of its own that it reads (R7), and cfg is never written (R8).
 
 ---
 
-## Error handling and failure semantics
+## Error handling
 
 - Throw meaningful exceptions when input, configuration, capabilities, or required dependencies violate the contract.
-- Let unrecoverable failures reach the runtime's established global error handler.
-- Catch exceptions only when the failure is genuinely recoverable, when an explicit fallback exists, or when a boundary deliberately translates an exception into another documented failure type.
-- Avoid broad `catch (\Throwable)` in ordinary services. It can hide failures and make debugging harder.
-- Do not turn a broken dependency into a successful but incomplete result without making that behavior part of the public contract.
-- HTTP Controllers and CLI Commands may translate domain exceptions into transport-specific status codes or exit codes. Domain Operations and Repositories should not return transport objects.
-- Log useful context without recording secrets, access tokens, credentials, or personal data unnecessarily.
+- Let unrecoverable failures reach the global error handler of the runtime.
+- Catch exceptions only when the failure is genuinely recoverable and the fallback is explicit, or when a boundary translates an exception into another failure that its contract documents.
+- Avoid broad `catch (\Throwable)` in ordinary code. It hides failures and makes debugging harder.
+- Do not turn a broken dependency into a successful but incomplete result unless that behavior is part of the public contract.
+- Adapters may translate domain exceptions into the failures of their transport, such as an HTTP status or an exit code. Operations and Repositories do not return transport objects.
 
-Failure paths are part of correctness and performance. Test invalid input, unavailable dependencies, write failures, and partial effects where relevant.
+Failure paths are part of correctness and performance; test invalid input, unavailable dependencies, write failures, and partial effects where relevant. [Failures](../concepts/failures.md) explains how these rules fit together, and [Failures](https://github.com/citomni/demo-app/blob/main/src/README.md#failures) in the guide trees holds the rules for code.
 
 ---
 
-## Security and trust boundaries
+## Developer input and untrusted input
 
-Treat all external input, file content, database records, and webhook payloads as untrusted until validated for the specific operation.
+CitOmni is not paternalistic toward developers. Input that a developer controls is not untrusted input, and the two are handled differently:
+
+- Untrusted input, such as request data, uploaded files, webhook payloads, and content that users or external systems stored earlier, is validated, normalized, escaped, or rejected at the boundary where it is used.
+- Developer-controlled input, such as code, Registries, config files, and the arguments that calling code chooses, may stay flexible when that improves developer experience, reuse, or low-overhead design.
+- Do not add restrictions, allowlists, guard rails, or artificial limits only to protect developers from their own deliberate code, and do not forbid a low-level capability because application code could misuse it.
+- Add a hard restriction only against real runtime ambiguity, corrupted state, a security issue from untrusted input, or objectively invalid configuration.
+- Prefer explicit APIs and documented behavior to hidden safety theater. An API with which a developer can shoot themselves in the foot is acceptable when its behavior is explicit and intentional.
+
+Trust follows where a value comes from and how it is used, not where the code reads it: A column name taken from a request is untrusted, an SQL expression that the developer wrote is not, and user content read back from the database is still untrusted when it is rendered.
+
+---
+
+## Security
 
 - Validate input shape and types at the transport boundary, and enforce domain constraints where they are owned.
-- Use bound SQL parameters for values; SQL identifiers and query structure require their own explicit allowlists.
+- Use bound SQL parameters for data values. Untrusted input never becomes an SQL identifier or part of a query's structure without validation or a mapping to a value that the code defines.
 - Apply authorization checks independently of input validation. A valid ID is not proof of permission.
-- Use the HTTP layer's actual CSRF and session contracts. Do not rely on removed `security` or `view` service examples.
-- Never log raw credentials, authentication tokens, passwords, private keys, or unredacted sensitive URLs.
-- Keep application secrets out of normal configuration files and source control. Use the supported application secret facilities where provided.
-- Treat temporary files, uploaded files, and filesystem paths as hostile inputs until validated and constrained.
+- Use the [CSRF protection](https://github.com/citomni/http#csrf-protection) and [sessions](https://github.com/citomni/http#sessions) of citomni/http rather than parallel mechanisms.
+- Never log raw credentials, authentication tokens, passwords, private keys, or unredacted sensitive URLs, and log personal data only when it is needed.
+- Keep application secrets out of normal configuration files and source control. Use the supported secret facilities where they exist.
+- Treat uploaded files, temporary files with untrusted content, and paths derived from untrusted input as hostile until they are validated and constrained.
 - Do not run destructive test suites against production or irreplaceable data.
 - Report suspected vulnerabilities privately through the [Security Policy](https://github.com/citomni/.github/blob/main/SECURITY.md).
 
@@ -276,10 +134,11 @@ Prefer explicit error reporting to unsafe silent recovery when a security-critic
 
 ## Green coding and performance
 
-CitOmni treats resource efficiency as a design requirement. Reducing unnecessary CPU work, memory allocations, filesystem activity, database round-trips, and external requests can improve latency, hosting capacity, and energy efficiency. **Claims about actual energy use or throughput still require appropriate measurement and context.**
+CitOmni treats resource efficiency as a design requirement. Reducing unnecessary CPU work, memory allocations, filesystem activity, database round-trips, and external requests can improve latency, hosting capacity, and energy efficiency. **Claims about actual energy use or throughput still require appropriate measurement and context.** [Green by Design](../concepts/green-by-design.md) explains the mechanisms behind this and what has been measured.
 
 ### Practical choices
 
+- **Do only the work that is needed.** Construct objects, run queries, render content, and load resources only when the current request, command, or job uses them.
 - **Keep hot paths short.** Avoid gratuitous object graphs, string copies, helper chains, repeated parsing, and generic abstraction layers without measurable value.
 - **Prefer explicit registration.** Static Registry maps avoid runtime class discovery and autowiring overhead.
 - **Use caching where useful.** Cache expensive deterministic setup when the invalidation rules are understood; a cache with unclear freshness behavior is not free performance.
@@ -290,18 +149,11 @@ CitOmni treats resource efficiency as a design requirement. Reducing unnecessary
 - **Avoid speculative complexity.** A more generalized mechanism is not automatically faster or easier to maintain than a small, focused implementation.
 - **Optimize whole workflows.** A micro-optimization that adds network traffic, lock contention, or repeated database work can make the application slower overall.
 
-### Compiled maps and cache freshness
+### Cache freshness
 
-CitOmni's compiled runtime maps include:
+The compiled cfg, service, and dispatch maps are used as they are until they are warmed again or cleared; [Compiled caches](../concepts/runtime-modes.md#6-compiled-caches) in Runtime Modes lists the files and the tooling. After a change to the definitions behind them, rebuild them with that tooling, and account for the OPcache invalidation policy of the deployment. Do not promise that a cache change is live without checking both the generated files and runtime behavior.
 
-| Runtime | Configuration | Dispatch | Services |
-|---|---|---|---|
-| HTTP | `var/cache/cfg.http.php` | `var/cache/routes.http.php` | `var/cache/services.http.php` |
-| CLI | `var/cache/cfg.cli.php` | `var/cache/commands.cli.php` | `var/cache/services.cli.php` |
-
-When relevant definitions change, rebuild the affected maps through the supported cache tooling. Deployments using OPcache must account for the active invalidation policy. Do not promise that a cache change is live without checking both the generated files and runtime behavior.
-
-Compiled TemplateEngine output and other package-owned caches have separate lifecycle contracts. Do not silently treat every cache as one generic file to delete.
+Compiled templates and other package-owned caches have lifecycle contracts of their own. Do not treat every cache as one generic file to delete.
 
 ### Measuring changes
 
@@ -316,9 +168,7 @@ For changes to boot, routing, service resolution, dispatch, serialization, datab
 
 If a reliable measurement cannot be made, say so and provide a concrete reasoning-based performance assessment. Do not invent timings or infer universal capacity figures from an isolated benchmark.
 
-There is **no single universal limit** for CPU milliseconds, RAM, file reads, or SQL queries that applies equally to a cached page, image conversion, database migration, and long-running worker. Budgets must be workload-specific and measurable.
-
-The [historical capacity and Green by Design report](../reports/2025-10-02-capacity-and-green-by-design.md) documents a particular 2025 shared-hosting workload. Its measured values and queueing-based throughput estimates are **not** blanket guarantees for later CitOmni releases or arbitrary applications.
+There is **no single universal limit** for CPU milliseconds, RAM, file reads, or SQL queries that applies equally to a cached page, image conversion, database migration, and long-running worker. Budgets must be workload-specific and measurable. Measurements of one workload, such as those in the [2025 capacity report](../reports/2025-10-02-capacity-and-green-by-design.md), are not guarantees for later releases or other applications.
 
 Green coding aims to reduce waste. It does not excuse weakened correctness, security, test coverage, or maintainability.
 
@@ -326,46 +176,24 @@ Green coding aims to reduce waste. It does not excuse weakened correctness, secu
 
 ## PHPDoc and inline comments
 
-The [CitOmni Code Documentation Guide](./code-documentation-guide.md) defines how PHPDoc and inline comments are written. It holds the templates for classes and methods, the rules for sections and tags, and a review checklist. The guide is authoritative for these rules; this section only summarizes them.
-
-- **Document what the element's own code makes true.** If a diff that does not touch the element can make a statement false, remove the statement, rewrite it as a requirement, or point to the owner with `@see`. A stable contract may be referenced; another element's current state, such as a route, a cfg value or a template, may not.
-- **The owner documents.** Routes are documented in route files, the meaning of a cfg key where the key is defined, and framework behavior in the framework's PHPDoc.
-- **Contract in PHPDoc, rationale inline.** PHPDoc states what a caller can rely on. An inline comment explains why a specific line looks the way it does, and may state an assumption the code relies on.
-- **Class PHPDoc** states the class's role, its purpose and scope, and rules that every present and future member must meet. It does not summarize or list members.
-- **Method PHPDoc** states observable outcomes and guarantees, not steps. Every method has `@param` and `@return`, except that constructors and destructors have no `@return`; `@throws` lists contractual exceptions; `@see` replaces copied behavior.
-- **Constants, enum cases and properties** each get a one-line PHPDoc that states what the value means. Every value key in a cfg baseline gets a comment on what it controls.
-- **Section dividers** mark structure, such as groups of members or phases in a method, not length.
+The [CitOmni Code Documentation Guide](./code-documentation-guide.md) defines PHPDoc and inline comments: what to document, the templates, tags, examples, and section dividers. An element's PHPDoc states the contract that its own code makes true, and the rationale for a line goes in an inline comment at that line.
 
 ---
 
-## Documentation style
+## Documentation
 
-Documentation is part of the interface. It should describe **implemented, verified behavior**, especially public methods, configuration, dependencies, failure modes, and operational caveats.
+Documentation is part of the interface. It describes **implemented, verified behavior**, especially public methods, configuration, dependencies, failure modes, and operational caveats. The [CitOmni Documentation Contract](./documentation-contract.md) defines where each kind of documentation lives, what authority it has, and how it stays true.
 
-The [CitOmni Documentation Contract](./documentation-contract.md) defines where each kind of documentation lives, what authority it has, and how it stays true.
-
-### Package READMEs
-
-A package README should act as a **manual**, not a TODO list, changelog, or historical diary. Depending on the package, useful sections include:
-
-- Purpose, highlights, and responsibility boundaries.
-- Requirements, Composer installation, and provider registration where needed.
-- A quick start that reflects actual APIs and application scaffolds.
-- Public methods, configuration, validation, failure semantics, and examples.
-- Security, runtime capabilities, deployment, caching, performance, and testing where relevant.
-- Limitations, source layout, license, and references to further documentation.
-
-Keep release announcements and migration history in release notes or migration documents. Avoid duplicating extensive material from another package when a precise reference will suffice.
+A package README is a manual for what the package provides and how it is used, not a TODO list, changelog, or historical diary. Its quick start reflects the actual API and application scaffold. Keep release announcements and migration history in release notes or migration documents, and link to another package's documentation instead of copying it.
 
 ### Code examples
 
 - Use actual API names and verified configuration keys. Do not copy obsolete snippets merely because they appear in an older README.
-- Prefer runnable, copyable examples. Mark pseudo-code or hypothetical provider examples explicitly.
+- Prefer runnable, copyable examples, and mark pseudo-code and hypothetical examples as such. In citomni/docs, [Writing for citomni/docs](./documentation-contract.md#5-writing-for-citomnidocs) in the Documentation Contract sets the rule for examples instead.
 - Use `php` code fences for complete PHP snippets; shell commands belong in `bash`, `powershell`, or another appropriate fence.
-- Keep PHP examples consistent with PHP 8.5+, strict types, tabs, K&R, and English comments.
+- Write PHP examples in the code style above, with English comments.
 - Explain prerequisites such as required services, database tables, permissions, filesystem paths, or optional extensions.
-- Keep code examples short enough that readers can identify the important behavior without reconstructing an entire application.
-- Do not place working sample code under a blanket assumption that it is valid for all CitOmni packages.
+- Keep examples short enough that readers can identify the important behavior without reconstructing an entire application.
 
 ### Markdown and typography
 
@@ -384,24 +212,12 @@ Humor is fine when short and accurate. Do not allow it to obscure a contract, fa
 
 ## Testing and regression evidence
 
-Use the current [CitOmni Testing Guide](testing-guide.md) for the detailed package testing contract. It describes standalone PHP suites rather than a mandatory PHPUnit umbrella runner.
+The [CitOmni Testing Guide](./testing-guide.md) defines the testing contract: standalone PHP suites, how a suite loads other packages, database suites, reporting, and regression tests. Across all of it:
 
-For packages following that guide:
-
-- `tests/run.php` discovers the package's suites and starts them in separate PHP processes.
-- `tests/<suite>/run.php` contains isolated checks; `tests/<suite>/database.php` contains real MySQL/MariaDB integration checks.
-- Tests report `PASS`, `FAIL`, and applicable `SKIP` checks and end with the guide's required summary format.
-- Database integration suites use isolated, disposable databases, not application or production data.
-- Optional multi-process checks follow the documented `CITOMNI_TEST_PARALLEL` opt-in.
-- Only apps have a `vendor/`, and `composer install` never runs in a package root. Suites load other packages only from the directory in `CITOMNI_TEST_VENDOR`.
-- A suite whose packages are missing from that directory reports one `SKIP` line; a database server that is down is a failure.
-- A regression test should demonstrably fail against the version without the fix it protects.
-
-The exact repository's supported commands and test files still matter. Do not claim a suite passed unless it was actually run. When a test cannot be executed, document the constraint; do not convert a missing prerequisite into a fictitious success.
-
-Useful checks vary by change. Cover invalid input, missing capabilities, compatibility, persistence constraints, security decisions, compiled maps, and concurrency where relevant. Keep fixtures predictable and run destructive tests only in disposable environments.
-
-Documentation-only changes generally need Markdown, link, and example validation rather than artificial application tests.
+- Do not claim that a suite passed unless it was actually run. When a test cannot be executed, document the constraint; do not convert a missing prerequisite into a fictitious success.
+- A regression test must be shown to fail against the code without the fix it protects, as [Adding and maintaining suites](./testing-guide.md#adding-and-maintaining-suites) in the Testing Guide requires.
+- Cover what the change can break, such as invalid input, missing capabilities, compatibility, persistence constraints, security decisions, compiled maps, and concurrency, with predictable fixtures.
+- Documentation-only changes need Markdown, link, and example validation rather than artificial application tests.
 
 ---
 
@@ -416,35 +232,35 @@ Treat documented public behavior as an intentional contract, including:
 - HTTP routes, CLI commands, and transport shapes.
 - Schema and persistence contracts, state transitions, and cache formats.
 
-For a behavior change, identify real supported consumers and the target package's versioning policy before deciding between compatibility, deprecation, migration, or a deliberate breaking release. Never add a compatibility shim solely to preserve an undocumented development artifact.
+For a behavior change, identify real supported consumers and the target package's versioning policy before deciding between compatibility, deprecation, migration, or a deliberate breaking release. Never add a compatibility shim solely to preserve an undocumented development artifact. A change to precedence, service IDs, config keys, routes, or command names states its effect on downstream apps and packages, and the migration they need.
 
 Prefer explicit versioned migrations and clear failure behavior to speculative silent fallbacks. Tests and documentation should be updated in the same change as the contract they describe.
 
 ---
 
-## Pull requests, commits, and review
+## Changes and review
 
-- Use focused commits with **imperative English subjects**, such as `Fix HTTP route cache invalidation` or `Document service-map precedence`.
-- Avoid unrelated reformatting and speculative features in an otherwise focused fix.
+- Read every existing contract, such as a framework or package API, a service, a cfg key, a route, a table, or the template syntax, from its source before relying on it; never assume it. New code designs its own contract where the task leaves it open. [New code and existing code](https://github.com/citomni/demo-app/blob/main/src/README.md#new-code-and-existing-code) in the guide trees has the rule, including when an existing file keeps its own style.
+- Keep a change focused. Do not reformat unrelated code or add speculative features in a functional change; a focused diff is easier to review and less likely to hide a regression.
 - Explain **why** the change exists, not only which files changed.
 - Include reproducible verification evidence, and disclose checks that were not run.
-- Document compatibility, security, deployment, and performance implications when material.
+- Document compatibility, security, deployment, and performance implications when they are material.
 - Ensure new dependencies, embedded third-party assets, and notices are compatible with the target repository's license.
-- Follow the organization-wide [Pull Request Template](https://github.com/citomni/.github/blob/main/PULL_REQUEST_TEMPLATE.md).
-- Add a Developer Certificate of Origin (DCO) `Signed-off-by` trailer to commits using `git commit -s` as requested by the shared template. This is distinct from cryptographic signing with `git commit -S`.
 
-For suspected vulnerabilities, use the private [Security Policy](https://github.com/citomni/.github/blob/main/SECURITY.md), not a public issue or pull request.
+The contribution process, including the pull request template, commit subjects, and the Developer Certificate of Origin sign-off, is described in [Contributing to CitOmni](https://github.com/citomni/.github/blob/main/CONTRIBUTING.md).
 
 ---
 
 ## Quick review checklist
 
 - [ ] PHP version and extensions match the target repository's requirements.
-- [ ] Code follows PSR-1/PSR-4, tabs, K&R, and strict types.
-- [ ] Registry, config, services, routes, and commands use supported composition contracts.
-- [ ] SQL and transport concerns stay in their appropriate layers.
+- [ ] New files follow the guides for their paths, including file layout and code style.
+- [ ] Existing contracts were read from their source, not assumed.
+- [ ] Registry, cfg, services, routes, and commands use the supported composition contracts, and cfg reads follow Cfg Access.
+- [ ] SQL, transport shaping, and workflow decisions stay in their layers.
 - [ ] Error handling fails clearly without hiding unexpected failures.
-- [ ] Security boundaries and secrets handling are addressed.
+- [ ] Untrusted input is handled at its boundary; developer-controlled input is not restricted without a concrete reason.
+- [ ] Secrets and other security boundaries are handled.
 - [ ] Hot-path work and Green by Design implications are understood; measurements are supplied when useful.
 - [ ] Tests, documentation, and examples match the actual change and were verified as reported.
 - [ ] PHPDoc and inline comments follow the Code Documentation Guide.
@@ -456,13 +272,18 @@ For suspected vulnerabilities, use the private [Security Policy](https://github.
 ## Related documents
 
 - [Contributing to CitOmni](https://github.com/citomni/.github/blob/main/CONTRIBUTING.md)
-- [CitOmni Testing Guide](testing-guide.md)
-- [CitOmni Code Documentation Guide](./code-documentation-guide.md)
 - [CitOmni Documentation Contract](./documentation-contract.md)
+- [CitOmni Code Documentation Guide](./code-documentation-guide.md)
+- [CitOmni Testing Guide](./testing-guide.md)
+- [Cfg Access](../reference/cfg-access.md)
+- [Runtime Modes](../concepts/runtime-modes.md)
+- [Packages in an App](../concepts/packages-in-an-app.md)
+- [Failures](../concepts/failures.md)
+- [Green by Design](../concepts/green-by-design.md)
+- [Architecture decision records](../decisions/README.md)
 - [Demo App guide tree](https://github.com/citomni/demo-app)
 - [Demo Provider guide tree](https://github.com/citomni/demo-provider)
 - [Provider Skeleton](https://github.com/citomni/provider-skeleton)
-- [GitHub Pull Request Template](https://github.com/citomni/.github/blob/main/PULL_REQUEST_TEMPLATE.md)
 - [Licensing Overview](https://github.com/citomni/.github/blob/main/LICENSING.md)
 - [Security Policy](https://github.com/citomni/.github/blob/main/SECURITY.md)
 
