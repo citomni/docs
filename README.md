@@ -100,6 +100,7 @@ Resource efficiency is an architectural objective in CitOmni, not a separate fea
 | Understand boot, modes and caches | [Runtime Modes](./concepts/runtime-modes.md) |
 | Follow a request or a command from dispatch to output | [From Dispatch to Output](./concepts/dispatch-to-output.md) |
 | Understand what happens when something fails | [Failures](./concepts/failures.md) |
+| Add a package to an app | [Packages in an App](./concepts/packages-in-an-app.md) |
 | Understand why CitOmni has no DI container, ORM or autowiring | [decisions/](./decisions/README.md) |
 | Run long work outside the HTTP request | [citomni/jobrunner](https://github.com/citomni/jobrunner) |
 | Measure performance | [Green by Design](./concepts/green-by-design.md) |
@@ -133,6 +134,7 @@ Every fact has one home, and the [CitOmni Documentation Contract](./contribute/d
 - [From Dispatch to Output](./concepts/dispatch-to-output.md)
 - [Failures](./concepts/failures.md)
 - [Green by Design](./concepts/green-by-design.md)
+- [Packages in an App](./concepts/packages-in-an-app.md)
 - [Runtime Modes - CitOmni Application Kernel](./concepts/runtime-modes.md)
 
 ### [contribute](./contribute/README.md)
