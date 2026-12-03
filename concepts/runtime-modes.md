@@ -6,12 +6,11 @@
 
 ## Document metadata
 
-* **Packages:** `citomni/kernel`, `citomni/http`, `citomni/cli`
-* **Key types:** `CitOmni\Kernel\Mode`, `CitOmni\Kernel\App`, `CitOmni\Http\Kernel`, `CitOmni\Cli\Kernel`
+* **Authority:** Guidance
+* **Sources:** `citomni/kernel`: `src/Mode.php`, `src/App.php`, `src/Arr.php`, `src/Runtime.php`, `src/Command/BaseCommand.php`, `src/Support/AppInfo.php`, `install/scaffold/config/`; `citomni/http`: `src/Kernel.php`, `src/Boot/Registry.php`, `src/Service/Request.php`, `src/Service/Router.php`, `src/Service/ErrorHandler.php`, `src/Controller/SystemController.php`, `install/scaffold/public/`, `install/scaffold/config/`; `citomni/cli`: `src/Kernel.php`, `src/Boot/Registry.php`, `src/Service/Runner.php`, `src/Service/ErrorHandler.php`, `src/Command/CacheWarmCommand.php`, `src/Command/CacheClearCommand.php`, `src/Command/AppInfoCommand.php`, `tests/cache-commands/`, `install/scaffold/bin/`, `install/scaffold/config/`; `citomni/installer`: `README.md`, `src/Cli/Command/EnvironmentCommand.php`; `citomni/jobrunner`: `src/Boot/Registry.php`, `src/Service/JobLauncher.php`; `citomni/upload`: `src/Boot/Registry.php`; `citomni/demo-provider`: `src/Boot/Registry.php`, `src/Boot/README.md`; `citomni/docs`: `reference/cfg-access.md`
+* **Verified:** `citomni/kernel@6a4dcff` (2026-12-03); `citomni/http@76c1e11` (2026-12-03); `citomni/cli@704fde7` (2026-12-03); `citomni/installer@bb875d9` (2026-12-03); `citomni/jobrunner@e90cc50` (2026-12-03); `citomni/upload@e0ace5b` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/docs@d83e426` (2026-12-03)
 * **PHP version:** >= 8.5
 * **Audience:** Framework developers, provider authors, and integrators
-* **Status:** Stable
-* **Document type:** Technical architecture
 
 ---
 
@@ -24,7 +23,16 @@ A **runtime mode** is the execution context an `App` instance is built for. CitO
 
 The mode decides which mode package supplies the baseline, which application files take part in the merge, which dispatch map is built (routes or commands), which services exist, which error handler is installed, and which cache files are read and written.
 
-An application is not an HTTP app or a CLI app. One app root with one `/config` directory normally runs in both modes, through its two entry points. Each `App` instance has exactly one mode, fixed at construction. One process may hold `App` instances of both modes; `cache:warm` builds the HTTP caches from the CLI that way.
+An application is not bound to one mode. One app root with one `/config` directory normally runs in both modes, through its two entry points, and an app may also install only one mode package. Each `App` instance has exactly one mode, fixed at construction. One process may hold `App` instances of both modes; `cache:warm` builds the HTTP caches from the CLI that way.
+
+Mode and environment are independent. The mode belongs to an `App` instance and selects its execution shape. The environment, `CITOMNI_ENVIRONMENT`, is a constant of the running script and selects the config and dispatch overlays (Section 5). Four kinds of state are easy to mix up in deployments, workers, and cache warming:
+
+| State | Belongs to | Lifetime |
+| --- | --- | --- |
+| Mode | An `App` instance | The instance |
+| Environment and the other entry-point constants | The running script | The script execution |
+| Loaded cfg, dispatch map, and services | An `App` instance | The instance |
+| Compiled cache files | `var/cache/` | Until they are warmed again or cleared |
 
 This document describes the mode layer as implemented in `citomni/kernel` and the two mode packages, `citomni/http` and `citomni/cli`.
 
@@ -32,20 +40,7 @@ This document describes the mode layer as implemented in `citomni/kernel` and th
 
 ## 2. The `Mode` enum
 
-```php
-namespace CitOmni\Kernel;
-
-enum Mode: string {
-	case HTTP = 'http';
-	case CLI  = 'cli';
-}
-```
-
-The mode is passed to the `App` constructor and cannot change afterwards:
-
-```php
-$app = new \CitOmni\Kernel\App(CITOMNI_APP_PATH . '/config', \CitOmni\Kernel\Mode::CLI);
-```
+`CitOmni\Kernel\Mode` is a string-backed enum with two cases, `HTTP` (`'http'`) and `CLI` (`'cli'`). The mode is the second argument of the `App` constructor, after the config directory, and cannot change afterwards.
 
 * **The entry point chooses the mode.** `\CitOmni\Http\Kernel` constructs its `App` with `Mode::HTTP`, and `\CitOmni\Cli\Kernel` with `Mode::CLI`. Neither `App` nor the two kernels derive the mode from `PHP_SAPI`, so a CLI process can construct an `App` in `Mode::HTTP`.
 * **`App` does not expose its mode.** The mode is a private property without an accessor. Code that must behave differently per mode is registered per mode (`MAP_HTTP`, `MAP_CLI`, `ROUTES_HTTP`, `COMMANDS_CLI`) or checks a capability such as `$app->hasService('request')` (Section 7).
@@ -96,7 +91,7 @@ The entry point defines a few constants before it hands over to a kernel. `App` 
 | --- | --- | --- |
 | `CITOMNI_APP_PATH` | Both entry points; required | App root. `App` derives its cache paths and `getAppRoot()` from it. |
 | `CITOMNI_ENVIRONMENT` | Both entry points | Selects the `{ENV}` overlays (Section 5). When it is not defined, `App` uses `prod`. |
-| `CITOMNI_PUBLIC_PATH` | `public/index.php`; the scaffolded `bin/citomni` as well | Absolute path to `/public`, read by services such as `upload` and by shared code. |
+| `CITOMNI_PUBLIC_PATH` | `public/index.php`; the scaffolded `bin/citomni` as well | Absolute path to `/public`. `citomni/kernel`, `citomni/http` and `citomni/cli` do not read it. |
 | `CITOMNI_PUBLIC_ROOT_URL` | The entry point, or the HTTP kernel | Absolute public base URL without a trailing slash. In HTTP mode the kernel defines it when the entry point did not (Section 4.2, step 2.6). In CLI mode only the entry point defines it. The scaffolded `bin/citomni` defines it in `stage` and `prod` from the installer placeholders `STAGE_ROOT_URL` and `PROD_ROOT_URL`, and leaves it undefined in `dev`. |
 | `CITOMNI_START_NS` | Both entry points; optional | `hrtime(true)` at entry. The HTTP `?_perf` footer measures from it. |
 
@@ -104,7 +99,7 @@ Each entry point defines its own `CITOMNI_ENVIRONMENT`. `citomni/installer` mate
 
 ### 4.2 HTTP boot
 
-`public/index.php`, as scaffolded for production, without its comments and with an example URL:
+From [`install/scaffold/public/index.php.prod.stub`](https://github.com/citomni/http/blob/76c1e11b4bbefc414820602444d1364fd9475def/install/scaffold/public/index.php.prod.stub) in `citomni/http@76c1e11`, without its comments. `citomni/installer` replaces `{{PROD_ROOT_URL}}` with the app's URL when it materializes `public/index.php`:
 
 ```php
 <?php
@@ -114,7 +109,7 @@ define('CITOMNI_START_NS', hrtime(true));
 define('CITOMNI_ENVIRONMENT', 'prod');
 define('CITOMNI_PUBLIC_PATH', __DIR__);
 define('CITOMNI_APP_PATH', \dirname(__DIR__));
-define('CITOMNI_PUBLIC_ROOT_URL', 'https://www.example.com');
+define('CITOMNI_PUBLIC_ROOT_URL', '{{PROD_ROOT_URL}}');
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -136,11 +131,11 @@ require __DIR__ . '/../vendor/autoload.php';
 4. Reject a request whose browser context the Fetch Metadata policy does not allow with status 403, through `errorHandler->httpError()`. The check runs only when `security.fetch_metadata.enabled` is true; see [Global Fetch Metadata policy](https://github.com/citomni/http#global-fetch-metadata-policy) in the `citomni/http` README.
 5. `$app->maintenance->guard()`.
 6. `$app->router->run()`. Status 404 and 405 go through the error handler.
-7. With `?_perf` in the query string, append an HTML comment with elapsed time, memory, and included-file count. Outside `prod` it also lists the included files.
+7. When the router returns and the query string has `_perf`, append an HTML comment with elapsed time, memory, and included-file count. Outside `prod` it also lists the included files. An action that ends the request itself, for example with a redirect or a JSON response, never reaches this step.
 
 ### 4.3 CLI boot
 
-`bin/citomni`, as scaffolded for production, without its comments and with an example URL:
+From [`install/scaffold/bin/citomni.prod.stub`](https://github.com/citomni/cli/blob/704fde762fd9bd9632530076ea2712cc4801bb9c/install/scaffold/bin/citomni.prod.stub) in `citomni/cli@704fde7`, without its comments:
 
 ```php
 <?php
@@ -150,7 +145,7 @@ define('CITOMNI_START_NS', hrtime(true));
 define('CITOMNI_ENVIRONMENT', 'prod');
 define('CITOMNI_PUBLIC_PATH', \dirname(__DIR__) . '/public');
 define('CITOMNI_APP_PATH', \dirname(__DIR__));
-define('CITOMNI_PUBLIC_ROOT_URL', 'https://www.example.com');
+define('CITOMNI_PUBLIC_ROOT_URL', '{{PROD_ROOT_URL}}');
 
 require CITOMNI_APP_PATH . '/vendor/autoload.php';
 
@@ -170,7 +165,7 @@ Run it as `php bin/citomni <command>`. `\CitOmni\Cli\Kernel::run(string $configD
 
 The CLI boot has no output buffering, no maintenance guard, no public URL resolution, no trusted proxies, and no intl requirement.
 
-The order matters when boot fails. In both modes, the error handler is a service of the `App`, so a failure while the `App` is constructed (for example a malformed `providers.php`) happens before any error handler is installed. Both modes install the error handler before they call `Runtime::configure()`, so an exception from `Runtime::configure()`, such as an invalid `locale.timezone`, goes through the error handler.
+The order matters when boot fails. In both modes, the error handler is a service of the `App`, so a failure while the `App` is constructed (for example a malformed `providers.php`) happens before the kernel installs its error handler. Both kernels install their error handler before they call `Runtime::configure()`, the CLI kernel only when an `errorHandler` service is registered, so an exception from `Runtime::configure()`, such as an invalid `locale.timezone`, goes through the error handler.
 
 ### 4.4 Booting without dispatch
 
@@ -179,7 +174,7 @@ Both kernels expose the boot step on its own:
 * `\CitOmni\Http\Kernel::boot(string $entryPath, array $opts = []): App` runs step 2 of Section 4.2.
 * `\CitOmni\Cli\Kernel::boot(string $configDir): App` runs step 1 of Section 4.3.
 
-Both change process-wide state: They apply `Runtime::configure()` and install a global error handler, and the HTTP boot defines `CITOMNI_PUBLIC_ROOT_URL`. `new App($configDir, $mode)` does none of this. It only loads or builds cfg, the dispatch map, and the services, which is what tests, scripts, and cache tooling usually need.
+Both change process-wide state: They apply `Runtime::configure()` and install the error handler, in CLI when one is registered, and the HTTP boot defines `CITOMNI_PUBLIC_ROOT_URL`. `new App($configDir, $mode)` does none of this. It only loads or builds cfg, the dispatch map, and the services, which is what tests, scripts, and cache tooling usually need.
 
 ---
 
@@ -209,7 +204,7 @@ Both change process-wide state: They apply `Runtime::configure()` and install a 
 
 `{ENV}` is the value of `CITOMNI_ENVIRONMENT`, or `prod` when it is not defined. The kernel does not validate the value. The scaffolds, installed by `citomni/installer`, create `dev`, `stage`, and `prod` variants.
 
-Every file is optional at runtime, and a missing file is skipped. A file that exists must return the expected type. Configuration files return an array, an object, or a `Traversable`; `providers.php`, dispatch files, and service files return an array. Anything else throws `\RuntimeException`.
+Every file is optional at runtime, and a missing file is skipped. A file that exists must return the expected type. Configuration files return an array, an object other than an enum case, or a `Traversable`; `providers.php`, dispatch files, and service files return an array. Anything else throws `\RuntimeException`.
 
 ### 5.2 Configuration
 
@@ -231,17 +226,7 @@ Merge rules of `Arr::mergeAssocLastWins()`:
 * Empty values (`''`, `0`, `false`, `null`) are valid overrides and win. So is `[]`, except over a non-empty associative array: there it changes nothing, because an empty array is both an empty list and an empty map, and the value it meets decides which. A package that ships a map as `[]` for other packages to fill, such as `upload.profiles` in `citomni/upload` or `jobrunner.handlers` in `citomni/jobrunner`, can therefore come before or after them in `providers.php`.
 * Every source passes through `Arr::normalizeConfig()` first. Objects and `Traversable`s become arrays; enum cases stay enum cases.
 
-`$app->cfg` is read-only. A direct read throws `\OutOfBoundsException` at the first missing key, at any depth. `??` and `isset()` check every node on the path and never throw on a missing key. Own cfg, which the package's Registry ships or the app defines in its own config files, is read directly; app cfg read by a package, another package's cfg, and a path present in one mode only are read with `?? <default>`:
-
-```php
-// Inside citomni/authenticate, which ships authenticate.reauth.max_age_seconds:
-$maxAge = (int)$this->app->cfg->authenticate->reauth->max_age_seconds;
-
-// locale.timezone is app cfg; a package reads it with a default.
-$timezone = (string)($this->app->cfg->locale->timezone ?? 'UTC');
-```
-
-See [Cfg access](../reference/cfg-access.md) for the full behavior and rules.
+`$app->cfg` is read-only. A direct read of a missing key throws `\OutOfBoundsException` at the first missing key on the path (cfg-access B8), while `??` and `isset()` never throw on a missing key (B10, B11). Who owns a path decides how it is read: An own path is read directly (R1), and a foreign path with `?? <default>` (R3). See [Cfg access](../reference/cfg-access.md) for the full behavior and rules.
 
 ### 5.3 Dispatch maps
 
@@ -303,53 +288,7 @@ Packages contribute to a mode through providers. `config/providers.php` returns 
 
 The mode packages own the baselines; there is no vendor `CFG_COMMON` or `MAP_COMMON`. A package that reads a cfg path in both modes ships its default in `CFG_COMMON`, and a service used in both modes goes in `MAP_COMMON` instead of being copied into both mode maps.
 
-An illustrative provider that contributes to both modes:
-
-```php
-<?php
-declare(strict_types=1);
-
-namespace Acme\Reports\Boot;
-
-class Registry {
-
-	// Defaults for cfg paths the package reads in both modes.
-	public const CFG_COMMON = [
-		'reports' => [
-			'retention_days' => 30,
-		],
-	];
-
-	// Defaults that only HTTP reads.
-	public const CFG_HTTP = [
-		'reports' => [
-			'page_size' => 50,
-		],
-	];
-
-	// Services available in both modes.
-	public const MAP_COMMON = [
-		'reportStore' => \Acme\Reports\Service\ReportStore::class,
-	];
-
-	// HTTP dispatch.
-	public const ROUTES_HTTP = [
-		'/reports' => [
-			'controller' => \Acme\Reports\Controller\ReportController::class,
-			'action'     => 'index',
-			'methods'    => ['GET'],
-		],
-	];
-
-	// CLI dispatch.
-	public const COMMANDS_CLI = [
-		'reports:build' => [
-			'command'     => \Acme\Reports\Command\BuildReportsCommand::class,
-			'description' => 'Build the daily reports.',
-		],
-	];
-}
-```
+[`src/Boot/Registry.php`](https://github.com/citomni/demo-provider/blob/main/src/Boot/Registry.php) of `citomni/demo-provider` is a provider that contributes to both modes, and its [Registry guide](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md) explains each constant.
 
 ---
 
@@ -380,7 +319,8 @@ The paths are relative to `CITOMNI_APP_PATH`. Each file is a PHP script that ret
 * All three arrays are built before the first write, so a build error leaves the existing files untouched.
 * Each file is replaced atomically through a temporary file and `rename()`. The set of three is not: When a write fails, the files written before it stay.
 * With `$overwrite = false`, an existing file is skipped.
-* `$env` builds cfg and the dispatch map for another environment than `CITOMNI_ENVIRONMENT`. The service map has no environment overlay, so `$env` does not affect it.
+* `$env` builds cfg and the dispatch map for another environment than `CITOMNI_ENVIRONMENT`. The service map has no environment overlay, so `$env` does not affect it. `$env` selects overlay files only: It does not change `CITOMNI_ENVIRONMENT`, `CITOMNI_PUBLIC_ROOT_URL`, or any other constant, so a config file that reads one of them gets the value of the running script.
+* Neither method changes what an existing `App` has loaded. A long-running process keeps its cfg, dispatch map, and services until it constructs a new `App`.
 * With `$opcacheInvalidate`, each file is invalidated in the OPcache of the calling SAPI only. A CLI process cannot reach the OPcache of the web server (PHP-FPM, mod_php).
 
 ### 6.4 Operating the caches of both modes
@@ -396,7 +336,7 @@ php bin/citomni cache:clear --mode=cli
 `--mode` is `all` (the default), `cli`, or `http`. With `all`, the CLI caches come first and the HTTP caches follow when `citomni/http` is installed. `--env` exists for `cache:warm` only and defaults to `CITOMNI_ENVIRONMENT`, or `prod` when it is not defined.
 
 * **Environment mismatch:** Without `--env`, `cache:warm` builds the HTTP caches for the environment of the CLI process. Entry points materialized by `citomni/installer` agree on that environment. When `bin/citomni` was edited by hand and says another environment than `public/index.php`, the HTTP caches get that environment's overlays, and the web server uses them as is. Pass `--env` in that case.
-* **HTTP config in a CLI process:** Building the HTTP caches evaluates the HTTP config files of the app in the CLI process. A config file that needs `CITOMNI_PUBLIC_ROOT_URL` fails there in `dev`, because the scaffolded `bin/citomni` defines it only outside `dev` (Section 7).
+* **HTTP config in a CLI process:** Building the HTTP caches evaluates the HTTP config files of the app in the CLI process: First for the process's own environment when no HTTP cache exists, because the command constructs the HTTP `App` before it warms, and then for the target environment. A config file that fails in the process's environment therefore stops the warm-up, also when `--env` names another environment. A config file that needs `CITOMNI_PUBLIC_ROOT_URL` fails there in `dev`, because the scaffolded `bin/citomni` defines it only outside `dev` (Section 7).
 * **Literal paths:** Config values derived from `CITOMNI_APP_PATH` are written into the cache as literal paths. Warm the caches on the target host, at the deployed path.
 * **Web server OPcache:** With `opcache.validate_timestamps=0`, reload PHP-FPM or the web server after warming from the CLI. Alternatively, `POST /_system/reset-cache`, which removes the HTTP caches and resets OPcache inside the web SAPI, and warm again. `POST /_system/warmup-cache` warms the HTTP caches inside the web SAPI. Both routes are part of the `citomni/http` baseline and are protected by `webhooksAuth`.
 * **OPcache in the CLI:** The CLI SAPI uses OPcache only with `opcache.enable_cli=1`. Without it, the CLI caches still skip the merge, but PHP compiles them in every process.
@@ -414,11 +354,11 @@ The [`citomni/cli` README](https://github.com/citomni/cli#cache-operations) and 
 
 ## 7. Writing code for both modes
 
-* **Shared logic sits below the adapters.** Controllers and commands belong to one mode; operations, repositories, services, and support classes do not. `app:info` in CLI and `/_system/appinfo.json` in HTTP are both thin adapters over `CitOmni\Kernel\Support\AppInfo`. See [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree.
+* **Shared logic sits below the adapters.** Controllers and Commands are the adapters of one mode. Shared domain logic belongs below them, in classes that depend on neither transport. `app:info` in CLI and `/_system/appinfo.json` in HTTP are both thin adapters over `CitOmni\Kernel\Support\AppInfo`. See [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree.
 * **Services exist per mode.** A service registered only in `MAP_HTTP` does not exist in CLI mode: `$app->request` throws `\RuntimeException` with the message `Unknown app component: app->request`. Register shared services in `MAP_COMMON` or `services.php`, and check optional ones with `$app->hasService()`.
-* **Cfg trees differ per mode.** The HTTP baseline ships `http`, `error_handler`, `session`, `cookie`, `security`, `view`, `maintenance`, `webhooks`, and `nonce`. The CLI baseline ships only `error_handler`. In CLI mode, `$app->cfg->session` throws `\OutOfBoundsException` unless a provider or the app adds `session`. Shared code reads such paths with `??`.
-* **Capability helpers see only the current mode.** `hasService()`, `hasAnyService()`, `hasPackage()`, and `hasNamespace()` inspect the service map and dispatch map of the current `App`. A package that contributes only CLI commands is invisible to `hasPackage()` in HTTP mode.
-* **`CITOMNI_PUBLIC_ROOT_URL` exists in HTTP only after boot.** The HTTP kernel defines it in step 2.6 when the entry point did not. Config files are evaluated earlier, in step 2.2 when no cfg cache exists, so they can rely on the constant only where the entry point defines it, and the `dev` scaffolds of `public/index.php` and `bin/citomni` do not. In CLI mode it exists only when `bin/citomni` defines it, so shared code that builds absolute URLs depends on the entry point.
+* **Cfg trees differ per mode.** The HTTP baseline ships `http`, `error_handler`, `session`, `cookie`, `security`, `view`, `maintenance`, `webhooks`, `nonce`, and `system`. The CLI baseline ships only `error_handler`. In CLI mode, `$app->cfg->session` throws `\OutOfBoundsException` unless a provider or the app adds `session`. Shared code reads such paths with `?? <default>` (cfg-access R3).
+* **Capability helpers see the current `App` only.** `hasService()` and `hasAnyService()` look up service ids, and `hasPackage()` and `hasNamespace()` look at the classes registered in its service map and dispatch map. None of them asks Composer which packages are installed, and a package that contributes only CLI commands is invisible to `hasPackage()` in HTTP mode. See [`App`](https://github.com/citomni/kernel#app) in the `citomni/kernel` README.
+* **`CITOMNI_PUBLIC_ROOT_URL` may be missing while the config is assembled.** The HTTP kernel defines it in step 2.6 when the entry point did not. Config files are evaluated earlier, in step 2.2 when no cfg cache exists, so they can rely on the constant only where the entry point defines it, and the `dev` scaffolds of `public/index.php` and `bin/citomni` do not. In CLI mode it exists only when `bin/citomni` defines it, so shared code that builds absolute URLs depends on the entry point.
 * **Long-running CLI processes catch per iteration.** The CLI error handler treats every exception that reaches it as fatal and ends the process with exit code 1. A worker that must survive a failed item catches the exception inside its loop; see [Failures](./failures.md#long-running-processes-and-jobs).
 * **Long work leaves HTTP.** An HTTP request runs to completion inside one script execution. `citomni/jobrunner` enqueues a job from HTTP and executes it in a CLI process through `bin/citomni`. See [JobRunner execution ownership](https://github.com/citomni/jobrunner/blob/main/docs/execution-ownership.md).
 
@@ -446,14 +386,14 @@ A new mode needs a new execution shape: Its own input model, output model, failu
 
 ### 8.3 Limits of the HTTP kernel
 
-The HTTP kernel is written for the shared-nothing model of PHP. It defines `CITOMNI_PUBLIC_ROOT_URL` as a process constant, the `request` service reads superglobals, services live as long as the `App`, and, except after a fatal error, the error handler ends the request with `exit(0)`. Persistent application servers that serve many requests per process, such as Swoole, RoadRunner, or FrankenPHP in worker mode, do not fit that model. Supporting one would take a different HTTP adapter, and it would still be HTTP mode, not a new one.
+The HTTP kernel is written for the shared-nothing model of PHP. It defines `CITOMNI_PUBLIC_ROOT_URL` as a process constant, the `request` service reads superglobals, services live as long as the `App`, and the error handler's terminal paths end the script. Persistent application servers that serve many requests per process, such as Swoole, RoadRunner, or FrankenPHP in worker mode, do not fit that model. Supporting one would take a different HTTP adapter, and it would still be HTTP mode, not a new one.
 
 ---
 
 ## 9. Design principles
 
-* **Determinism:** The same mode, sources, provider order, and environment produce the same configuration, dispatch map, and service map.
-* **Data-only composition:** The merge reads class constants and PHP files that return arrays. It does not instantiate providers, run provider code, scan directories, or use reflection. Without caches it does include `providers.php` and the app files, and it loads the `Registry` classes through the autoloader.
+* **Determinism:** The merge adds no variation of its own: The same mode, environment, provider order, and evaluated sources produce the same configuration, dispatch map, and service map. App files are PHP, so what they return can depend on anything they read.
+* **Data-only composition:** Composition is driven by declared data, not by provider instances, discovery, or reflection. Registry classes contribute constants, and the app files, which PHP executes when it includes them, return configuration and maps. Without caches the kernel includes `providers.php` and the app files and loads the `Registry` classes through the autoloader.
 * **Explicit mode selection:** The entry point names the mode. Nothing detects it.
 * **Mode isolation:** Each mode reads only its own mode package, its own app files, and its own cache files. Sharing is explicit, through `citomni_cfg.php`, `services.php`, `CFG_COMMON`, and `MAP_COMMON`.
 * **Caches are a performance tool:** With warm caches, construction reads three files. They are not a correctness mechanism; keeping them current is the job of the deploy step.
@@ -473,6 +413,7 @@ CitOmni has two runtime modes because it runs in two execution shapes. The entry
 
 * [From Dispatch to Output](./dispatch-to-output.md): What happens after the router or the runner takes over.
 * [Failures](./failures.md): How each mode ends a failed request or process.
+* [Packages in an App](./packages-in-an-app.md): How a package takes part in an app, and why the app has the last word.
 * [Where a class goes](https://github.com/citomni/demo-app/blob/main/src/README.md#where-a-class-goes) in the `citomni/demo-app` guide tree: Layers and adapters.
 * [Demo provider guide tree](https://github.com/citomni/demo-provider#readme): Provider design, with the Registry rules in [`src/Boot/README.md`](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md).
 * [Routing](https://github.com/citomni/http#routing) in the `citomni/http` README: HTTP dispatch.
