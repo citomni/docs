@@ -67,7 +67,11 @@ The number of documents follows the readers' needs. A new document needs a reade
 
 - Explain what changes more slowly than the code: Concepts, relations, choices, reasons and rules. Link to details that can change while the concept stays the same: Signatures, cfg keys, file names and per-layer rules.
 - Repeat a concept when an explanation needs it to be coherent. Do not repeat a detail; link to it or excerpt it.
-- An example that uses real framework API is an excerpt of tested code and names its repository, path and commit. A sketch uses invented names only, so that neither a person nor an AI can mistake it for real API.
+- An example that uses real framework API is an excerpt. It names its repository, path and commit, and says when it leaves something out, such as comments.
+    - An excerpt that shows how code uses an API comes from tested code and names the test.
+    - An excerpt that shows what a file contains, such as a PHPDoc block, a cfg baseline or an entry point, needs no test of its own. It names a test only where one covers the excerpted code.
+- The one exception is a code form that shows how a rule with an ID is applied. It may be written for the document when the tests in the document's Verified by exercise that form, as in [Cfg Access](../reference/cfg-access.md), which uses placeholder names such as `service_name`.
+- A sketch uses invented names only, so that neither a person nor an AI can mistake it for real API.
 - A concept or tutorial cites a rule by its ID or links to it. It does not restate the rule as a rule of its own.
 - Write in English.
 
