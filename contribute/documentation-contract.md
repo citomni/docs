@@ -60,14 +60,20 @@ citomni/docs is the entry point for understanding, using and developing CitOmni 
 | `contribute/` | Technical standards for every repository: Conventions, code documentation, testing, this contract |
 | `decisions/` | Cross-package architecture decision records |
 | `research/`, `reports/` | Dated studies and measurements |
+| `generate_docs_indices.php` | The generator of the index in each README |
+| `report_docs_drift.php` | The drift report of section 9 |
+| `tests/` | The suite of the drift report |
 
 The number of documents follows the readers' needs. A new document needs a reader who needs it, and it must pass section 3.
+
+A change that adds, moves, removes or retitles a document runs `php generate_docs_indices.php` and commits the indices it writes with the change. `php generate_docs_indices.php --check` fails while an index is out of date.
 
 ## 5. Writing for citomni/docs
 
 - Explain what changes more slowly than the code: Concepts, relations, choices, reasons and rules. Link to details that can change while the concept stays the same: Signatures, cfg keys, file names and per-layer rules.
 - Repeat a concept when an explanation needs it to be coherent. Do not repeat a detail; link to it or excerpt it.
 - An example that uses real framework API is an excerpt. It names its repository, path and commit, and says when it leaves something out, such as comments.
+    - The paragraph right before an excerpt ends with a colon and links the source file at the commit, with a line anchor such as `#L12-L30` unless the excerpt is the whole file. A whole file, or a source among other linked lines, is linked right after the word From. The drift report of section 9 finds excerpts by these links.
     - An excerpt that shows how code uses an API comes from tested code and names the test.
     - An excerpt that shows what a file contains, such as a PHPDoc block, a cfg baseline or an entry point, needs no test of its own. It names a test only where one covers the excerpted code.
 - The one exception is a code form that shows how a rule with an ID is applied. It may be written for the document when the tests in the document's Verified by exercise that form, as in [Cfg Access](../reference/cfg-access.md), which uses placeholder names such as `service_name`.
@@ -117,7 +123,9 @@ Drift tooling reports; it never rewrites. It reports:
 - rule IDs whose stated test or check does not exist, and tests or checks that name an ID no document defines,
 - excerpts that no longer match their source.
 
-A signal becomes a finding only when someone has read the document at that spot. Until the tooling exists, a verification pass makes these checks by hand.
+A signal becomes a finding only when someone has read the document at that spot.
+
+[`report_docs_drift.php`](../report_docs_drift.php) reports these signals for the documents of citomni/docs. It reads the other repositories from local checkouts, so its report is only as current as they are. It lists every check it could not make, and a verification pass makes those by hand.
 
 ## 10. Paths
 
