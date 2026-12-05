@@ -13,5 +13,6 @@ Cross-package architecture decision records.
 - [ADR 0003: Arrays instead of an ORM](./0003-arrays-not-orm.md)
 - [ADR 0004: An Operation only when it earns its existence](./0004-operation-when-it-earns-it.md)
 - [ADR 0005: Contracts only at deliberate extension seams](./0005-contracts-for-extension-seams.md)
+- [ADR 0006: Tests on the real runtime instead of copies of the framework](./0006-tests-on-the-real-runtime.md)
 
 <!-- AUTO-INDEX:END -->
