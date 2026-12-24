@@ -622,6 +622,12 @@ function docsFirst(): array {
 			`\CitOmni\Alpha\Gone` is gone; see [the list](./nope.md).
 
 			MD,
+		'decisions/0001-things.md' => <<<'MD'
+			# ADR 0001: Things
+
+			`\CitOmni\Alpha\Gone` is gone.
+
+			MD,
 		'stub.md' => <<<'MD'
 			<!-- stub -->
 			# Moved
@@ -894,6 +900,11 @@ try {
 		checkLines(['link: ./clean.md#nope names the anchor #nope, which clean.md does not have'], messages($report, 'stub.md'));
 	});
 
+	test('A decision record gets every check, without a metadata block', static function () use ($fx): void {
+		$report = report($fx, 'decisions/0001-things.md');
+		checkLines(['identifier: \CitOmni\Alpha\Gone does not exist in citomni/alpha at ' . short($fx['a2'])], messages($report, 'decisions/0001-things.md'));
+	});
+
 	test('A signal line names the document, the line and the kind, and the report names the commit of each checkout it read', static function () use ($fx): void {
 		$report = report($fx, 'stub.md', 'drift.md');
 		$lines = \explode("\n", $report['out']);
@@ -909,7 +920,7 @@ try {
 		$first = report($fx);
 		$second = runScript($fx, [$fx['checkouts']]);
 		check($first['code'] === 1, 'Exit code ' . $first['code']);
-		check(totals($first) === '9 files: 34 signals, 10 unchecked, 2 external links not checked', 'Totals: ' . totals($first));
+		check(totals($first) === '10 files: 35 signals, 10 unchecked, 2 external links not checked', 'Totals: ' . totals($first));
 		check($first['out'] === $second['out'], "Reports differ:\n" . $first['out'] . "\n---\n" . $second['out']);
 	});
 

@@ -7,6 +7,8 @@
 
 ---
 
+The place that this record gives the shared test tools no longer applies: They go in a development package, citomni/testing, instead of `testing/` folders in the runtime packages. The record is rewritten when that package is made.
+
 ## Context
 
 At the date of this record, the test infrastructure of the repositories in the citomni organization is copied into each of them instead of installed. 20 repositories commit their own aggregate runner, `tests/run.php`, and citomni/kernel ships a second implementation of the same mechanics as the runner of an app. 58 files in 22 repositories define their own case runner, such as `test()`, `check()` and `done()`, and not always with the same meaning: `check()` runs a case in one repository and asserts a condition in another. 9 repositories copy the scan that checks the cfg reads in `src/` against the Registry baseline. A copy changes one repository at a time, and a copy in a skeleton is read once, when a repository is created from it.

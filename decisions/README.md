@@ -2,7 +2,7 @@
 
 - [Back to Docs Home](../README.md)
 
-Cross-package architecture decision records.
+Cross-package architecture decision records. Each holds the decision that applies now.
 
 <!-- AUTO-INDEX:BEGIN -->
 

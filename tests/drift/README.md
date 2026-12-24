@@ -6,7 +6,7 @@ Isolated checks for `report_docs_drift.php` in the root of citomni/docs: every k
 php tests/drift/run.php
 ```
 
-Expected: `13 passed, 0 failed`
+Expected: `14 passed, 0 failed`
 
 ## How it works
 
@@ -31,6 +31,7 @@ Each case runs the copy as its own process, with `checkouts` as the checkouts di
 | A rule ID without a case or review, a case without its ID and a missing Verified by file are rule-id signals | Cases named after IDs, a range of IDs verified by review written in code spans, an ID in a code block that defines nothing |
 | Checks that need a missing checkout are reported as not checked, with exit code 1 | Links, Sources, an excerpt and Verified by of a repository without a checkout |
 | Dated documents, snapshots and stubs get only their links checked | A document in `reports/`, Authority Snapshot, the stub marker |
+| A decision record gets every check, without a metadata block | A deleted class named in a document in `decisions/` |
 | A signal line names the document, the line and the kind, and the report names the commit of each checkout it read | The line format, the order of documents, the sections of the report |
 | Without file arguments every Markdown file is reported, and the same checkouts give the same report | The files git lists, the totals, a second run |
 | A missing or invalid argument prints the usage or the reason and exits with code 2 | No argument, an option, a missing directory, a file that is not Markdown or not there; an absolute path |

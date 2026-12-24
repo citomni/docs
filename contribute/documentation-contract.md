@@ -90,7 +90,7 @@ Every document in citomni/docs and in a package's `docs/` that describes code st
 * **Verified:** One entry per repository in Sources: The `owner/repo@sha` the document was checked against and the date, or `Not verified since <date>`
 * **Verified by:** The tests and checks that verify the document's rule IDs, if it has any
 
-Authority replaces Status, and Sources replaces Key types. Other fields, such as Audience, may stay. A snapshot carries Authority and its date; Sources and Verified do not apply to it. A document without the block counts as not verified.
+Authority replaces Status, and Sources replaces Key types. Other fields, such as Audience, may stay. A snapshot carries Authority and its date; Sources and Verified do not apply to it. A decision record has no block (section 8). Any other document without one counts as not verified.
 
 A pass checks a document against a repository by reading the listed paths of that repository and every part of the document that depends on them. An entry moves to a newer commit after a pass over the listed paths that changed in between; paths that did not change keep their verification. A change to a source never resets an entry by itself; it raises a drift signal (section 9). An edit that changes what the document says about behavior either repeats the pass for the repositories involved or sets their entries to `Not verified since <date>`. A document counts as verified when every entry names a commit.
 
@@ -106,12 +106,12 @@ A pass checks a document against a repository by reading the listed paths of tha
 
 ## 8. Snapshots and decisions
 
-- Documents in `research/`, `reports/` and `decisions/` carry their date. After publication they change only by a dated, marked correction of a factual error, or by one line that names what superseded them.
+- Documents in `research/` and `reports/` carry their date. After publication they change only by a dated, marked correction of a factual error, or by one line that names what superseded them.
+- A decision record is a living document: It holds the decision that applies now, why, and what was rejected. A changed decision is written into its record, and a record whose decision no longer applies is removed. Git holds the earlier text, so a record has no date, no status and no account of how the decision came about. A solution that was chosen once and dropped is listed among the rejected alternatives, with the reason.
 - Write a decision record when a decision had real alternatives, when its reason is not evident from the code, or when it rejects a solution that would otherwise seem obvious. Other decisions need no record.
 - A decision record states the context, the decision, the rejected alternatives and the consequences. It records why, links to where the rule lives, and does not restate the rule.
-- A decision record is placed by section 3: A decision about one package goes in that package's `docs/decisions/`, and a cross-package decision in `decisions/` of citomni/docs. It is delivered with the change that carries out the decision: In the same commit when both are in one repository, otherwise in a coordinated commit.
-- A decision record is named `NNNN-slug.md`. `NNNN` is the next number after the highest in its folder, with four digits from `0001`, and the slug is a few lowercase words for the decision, joined by hyphens. A number is never reused, and a record keeps its file name when it is corrected or superseded.
-- A changed decision gets a new record that supersedes the old one.
+- A decision record is placed by section 3: A decision about one package goes in that package's `docs/decisions/`, and a cross-package decision in `decisions/` of citomni/docs. A new or changed record is delivered with the change that carries out the decision: In the same commit when both are in one repository, otherwise in a coordinated commit.
+- A decision record is named `NNNN-slug.md`. `NNNN` is the next number after the highest in its folder, with four digits from `0001`, and the slug is a few lowercase words for the decision, joined by hyphens. A number is never reused, and a record keeps its file name when its decision changes.
 
 ## 9. Drift signals
 

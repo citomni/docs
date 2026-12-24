@@ -1,15 +1,6 @@
 # ADR 0005: Contracts only at deliberate extension seams
 
-## Document metadata
-
-* **Authority:** Snapshot
-* **Date:** 2026-11-29
-
----
-
 ## Context
-
-The decision is older than this record: Contract became a category of its own in `concepts/architecture.md` in [June 2026](https://github.com/citomni/docs/commit/512a4906e24aca46aae0c8e9fcbbfffbe6573c5e), two days after citomni/jobrunner [introduced](https://github.com/citomni/jobrunner/commit/796148186a6e9c402e1413801536ed0a28918617) `JobHandlerInterface`, which apps and packages implement for each job type. The reasons were recorded under [Contract](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#contract) in that document.
 
 In many PHP code bases a service comes with an interface, so that a container can inject any implementation and a test can replace it with a mock. CitOmni has no DI container ([ADR 0001](./0001-app-as-service-locator.md)). A package still needs a stable seam where it calls code that others write.
 

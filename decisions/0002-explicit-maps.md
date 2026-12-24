@@ -1,15 +1,6 @@
 # ADR 0002: Explicit maps instead of autowiring and discovery
 
-## Document metadata
-
-* **Authority:** Snapshot
-* **Date:** 2026-11-29
-
----
-
 ## Context
-
-The decision is older than this record: The [first commit](https://github.com/citomni/kernel/commit/f3267e555da1efb20f508d50b744ede2b0323ec6) of citomni/kernel, in September 2025, already merged cfg and services from explicit maps in a fixed order, and the first version of `concepts/architecture.md`, in March 2026, named implicit autowiring among CitOmni's [non-goals](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#non-goals).
 
 A framework has to learn which services, routes, commands and packages an application has. Many PHP frameworks find out by themselves: They autowire classes by type, scan namespaces or directories, read attributes or annotations, or let a package register itself when it is installed.
 
@@ -19,7 +10,7 @@ The wiring is declared in plain PHP arrays. A package declares its contribution 
 
 ## Rejected alternatives
 
-- **Autowiring by type or class name.** The wiring would follow from names and type hints instead of a reviewed map, and resolving it is reflection-driven discovery, whether a container does it at build time or at runtime, which the [design goals](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#design-goals) rule out.
+- **Autowiring by type or class name.** The wiring would follow from names and type hints instead of a reviewed map, and resolving it is reflection-driven discovery, whether a container does it at build time or at runtime, which the [design goals](https://github.com/citomni/kernel#design-goals) of citomni/kernel rule out.
 - **Scanning namespaces or directories.** The location of a file would become wiring: Moving a file would change what is registered.
 - **Attributes or annotations.** The wiring would be spread over the classes instead of kept in maps that are read in one place, and PHP reads attributes only through reflection.
 - **Packages that register themselves when installed.** Installing a package would change the application without a line in its own files. Instead, a package contributes nothing until the application lists its Registry.

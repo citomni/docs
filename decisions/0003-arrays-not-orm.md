@@ -1,15 +1,6 @@
 # ADR 0003: Arrays instead of an ORM
 
-## Document metadata
-
-* **Authority:** Snapshot
-* **Date:** 2026-11-29
-
----
-
 ## Context
-
-The decision is older than this record: The first version of `concepts/architecture.md`, in March 2026, already named a full ORM abstraction layer among CitOmni's [non-goals](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#non-goals) and asked for arrays with known keys and types. Its section [Data Shapes And Contracts](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md#data-shapes-and-contracts) gave the reasons.
 
 Data travels from the database through Repositories and Operations to the adapters that turn it into output. The usual answer in PHP is an ORM: Objects mapped to tables, either entities that a mapper loads and saves or rows that save themselves, with lazy loading, change tracking and a query builder.
 

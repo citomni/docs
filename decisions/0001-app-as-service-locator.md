@@ -1,15 +1,6 @@
 # ADR 0001: The App as service locator instead of a DI container
 
-## Document metadata
-
-* **Authority:** Snapshot
-* **Date:** 2026-11-29
-
----
-
 ## Context
-
-The decision is older than this record: citomni/kernel has handed out services by id through the `App` since its [first commit](https://github.com/citomni/kernel/commit/f3267e555da1efb20f508d50b744ede2b0323ec6) in September 2025, and the reasons were written down in `concepts/architecture.md`, which is kept at the tag [`pre-rewrite`](https://github.com/citomni/docs/blob/pre-rewrite/concepts/architecture.md).
 
 Most code needs collaborators, such as cfg, the database and the log, and PHP builds them anew for every request and CLI process. The usual answer in PHP frameworks is a dependency injection container, which builds each class with the collaborators that its constructor declares.
 

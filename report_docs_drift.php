@@ -24,7 +24,7 @@ declare(strict_types=1);
  * Behavior:
  * - Reads every Markdown file that git tracks or would add, or only the files named.
  * - Checks the links of every file. Checks Sources, excerpts, identifiers and rule IDs in every
- *   file except stubs, snapshots and the dated documents in research/, reports/ and decisions/.
+ *   file except stubs, snapshots and the dated documents in research/ and reports/.
  * - Reads a repository owner/repo from the checkout CHECKOUTS/owner/repo, and citomni/docs from the
  *   checkout this script is in. The current state of a repository is the commit that HEAD of its
  *   checkout names, so a stale checkout gives a stale report.
@@ -48,7 +48,7 @@ declare(strict_types=1);
 const STUB_MARKER = '<!-- stub -->';
 
 /** Folders of dated documents, which change only by dated corrections; only their links are checked. */
-const DATED_FOLDERS = ['research/', 'reports/', 'decisions/'];
+const DATED_FOLDERS = ['research/', 'reports/'];
 
 /** Pattern of a rule ID, such as B11 or R7. */
 const RULE_ID = '[A-Z]{1,3}[0-9]+';
