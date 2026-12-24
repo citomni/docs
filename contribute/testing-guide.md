@@ -2,13 +2,13 @@
 
 CitOmni packages use **standalone PHP test suites** instead of a shared test framework or a PHPUnit-based umbrella runner. Each package owns its tests, and a single command runs every suite in that package. This keeps test execution explicit, reproducible, and independent of an application skeleton.
 
-This guide defines the testing contract for CitOmni packages and apps using **PHP 8.5 or later**. It covers isolated checks, loading other packages, MySQL/MariaDB integration tests, the aggregate runner, reporting, environment variables, and regression-test expectations. How to write a suite, with reference suites, is in `tests/README.md` of the guide trees, [citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/README.md) for packages and [citomni/demo-app](https://github.com/citomni/demo-app/blob/main/tests/README.md) for apps.
+This guide defines the testing contract for CitOmni packages and apps using **PHP 8.5 or later**. It covers isolated checks, the framework classes that a suite runs on, loading other packages, MySQL/MariaDB integration tests, programs outside PHP, the aggregate runner, reporting, environment variables, and regression-test expectations. How to write a suite, with reference suites, is in `tests/README.md` of the guide trees, [citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/README.md) for packages and [citomni/demo-app](https://github.com/citomni/demo-app/blob/main/tests/README.md) for apps.
 
 ## Document metadata
 
 * **Authority:** Binding
-* **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`; `citomni/demo-provider`: `tests/README.md`, `tests/run.php`, `tests/bootstrap.php`, `tests/Support/TestDatabase.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/bootstrap.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`; `citomni/docs`: `contribute/CONVENTIONS.md`
-* **Verified:** `citomni/cli@704fde7` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/demo-app@6f4cefa` (2026-12-03); `citomni/kernel@6a4dcff` (2026-12-03); `citomni/mcp@3bd92a7` (2026-12-03); `citomni/docs@e3156cf` (2026-12-03)
+* **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`; `citomni/demo-provider`: `tests/README.md`, `tests/run.php`, `tests/bootstrap.php`, `tests/Support/Kernel/App.php`, `tests/Support/TestDatabase.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/bootstrap.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`, `tests/Support/Chromium.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `decisions/0006-tests-on-the-real-runtime.md`
+* **Verified:** `citomni/cli@704fde7` (2026-12-03); `citomni/demo-provider`: Not verified since 2026-12-24; `citomni/demo-app`: Not verified since 2026-12-24; `citomni/kernel@6a4dcff` (2026-12-24); `citomni/mcp@3bd92a7` (2026-12-24); `citomni/docs@edab2fa` (2026-12-24)
 * **Audience:** Everyone who writes, runs or reviews tests in a CitOmni package or app
 
 ---
@@ -29,7 +29,7 @@ php tests/error-handler/run.php
 
 This is a real individual suite from `citomni/cli`. For a database suite, the entry point follows the pattern `php tests/<suite>/database.php`. The command syntax works in Windows Command Prompt, PowerShell, and other shells.
 
-A package's suite that loads another CitOmni package needs `CITOMNI_TEST_VENDOR`, as [Other packages](#other-packages) describes. Without it, that suite reports one `SKIP` line instead of running.
+A package's suite that loads another CitOmni package needs `CITOMNI_TEST_VENDOR`, as [Other packages](#other-packages) describes. Most suites do, because code under test builds on the classes of citomni/kernel. Without the variable, such a suite reports one `SKIP` line instead of running, and a run in which every suite is skipped still exits with `0`.
 
 There is no PHPUnit installation, no `phpunit.xml` and no per-session opt-in. Database suites still require the local test database described below. An app can also run the suites of the packages it installs, as [In an app](#in-an-app) describes.
 
@@ -52,7 +52,7 @@ The directory names above are illustrative. A suite entry point is one of the fo
 
 | Entry point | Purpose |
 | --- | --- |
-| `tests/<suite>/run.php` | Isolated checks, including tests that use doubles in place of framework classes. |
+| `tests/<suite>/run.php` | Isolated checks, without a database. |
 | `tests/<suite>/database.php` | Integration checks using a real MySQL or MariaDB server. |
 | `tests/run.php` | The runner that discovers and executes all suites; an app's runner also runs the suites of its packages. |
 
@@ -60,9 +60,9 @@ Both entry-point names may exist in a suite directory; the aggregate runner trea
 
 ### Isolation and bootstrapping
 
-Every suite runs in its **own PHP process**. This matters when tests define constants, register error handlers, or use `class_alias()` to replace framework classes with doubles. These changes must not leak into another suite.
+Every suite runs in its **own PHP process**. This matters when tests define constants, register error handlers, or put a double in place with `class_alias()`. These changes must not leak into another suite.
 
-Suites do not load Composer's autoloader. A suite that replaces framework classes with `class_alias()` doubles must register them before Composer could load a real class, and a package has no `vendor/` to load it from. A suite registers its own autoloader for the namespaces in `src/` and `tests/` and for the other packages it needs; [Other packages](#other-packages) says where it finds them and describes the one exception. Tests must not bootstrap an application configuration just to obtain test database credentials.
+Suites do not load Composer's autoloader. A package has no `vendor/` to load it from, and the autoloader could load the kernel's `App` before the suite's double is in place ([Framework classes](#framework-classes)). A suite registers its own autoloader for the namespaces in `src/` and `tests/` and for the other packages it needs; [Other packages](#other-packages) says where it finds them and describes the one exception. Tests must not bootstrap an application configuration just to obtain test database credentials.
 
 A suite owns the resources it creates and nothing else. It gives files, directories and databases run-specific names, removes only those, and ends the processes it starts; [Disposable databases and cleanup](#disposable-databases-and-cleanup) applies this to databases.
 
@@ -76,11 +76,27 @@ if (\PHP_SAPI !== 'cli') {
 
 There is no additional `*_ALLOW_CREATE`, `*_ALLOW_DELETE`, or similar opt-in for the creation and removal of disposable test databases. These operations are part of the database-suite contract, not special execution modes.
 
+## Framework classes
+
+A suite runs the code under test on the real classes of citomni/kernel: `Cfg`, `Arr`, `Mode` and the base classes. It never copies or replaces one. A double drifts from the class it stands in for, and the suite then passes for code that fails in an app. [ADR 0006](../decisions/0006-tests-on-the-real-runtime.md) has the examples behind this rule.
+
+Only `App` has a double, until the test app of ADR 0006 exists. The real one needs a config directory and the Registry of a mode package, and takes services only as definitions.
+
+- The double holds the cfg and the services that a case gives it. Its `cfg` is a real `Cfg`, and its other members behave as the kernel's do.
+- The suite gives it the kernel's class name with `class_alias()` before anything loads the real class, so the type declarations of the base classes accept it.
+- When code under test needs more of `App`, extend the double, never the code under test.
+
+A case replaces a service by registering another object under its id on the double. `class_alias()` for any other class is a last resort: It is for a class that the code under test creates with `new`, when the real one cannot serve the purpose of the test.
+
+A helper that merges cfg, such as a Registry baseline and the values of a case, uses `Arr::mergeAssocLastWins()`. `array_replace_recursive()` merges lists by index, where the kernel replaces them.
+
+The reference is [`tests/bootstrap.php`](https://github.com/citomni/demo-provider/blob/main/tests/bootstrap.php) and [`tests/Support/Kernel/App.php`](https://github.com/citomni/demo-provider/blob/main/tests/Support/Kernel/App.php) in citomni/demo-provider. A suite that still replaces other kernel classes is converted when it is next changed.
+
 ## Other packages
 
-An app's suites load the packages they need from the app's own `vendor/`, which `composer install` fills. A package missing there is a fault of the installation, so the suite fails. The rest of this section is about the suites of a package.
+An app's suites load the packages they need, citomni/kernel included, from the app's own `vendor/`, which `composer install` fills. A package missing there is a fault of the installation, so the suite fails. The rest of this section is about the suites of a package.
 
-Only apps have a `vendor/`. `composer install` never runs in a package root, and `tests/` is `export-ignore` in `.gitattributes`, so a package installed from a dist archive has no `tests/`. A package's suite therefore loads other packages, such as `citomni/infrastructure`, only from the directory in `CITOMNI_TEST_VENDOR`, which holds them as `<vendor>/<name>` like an app's `vendor/`.
+Only apps have a `vendor/`. `composer install` never runs in a package root, and `tests/` is `export-ignore` in `.gitattributes`, so a package installed from a dist archive has no `tests/`. A package's suite therefore loads other packages, such as `citomni/kernel` and `citomni/infrastructure`, only from the directory in `CITOMNI_TEST_VENDOR`, which holds them as `<vendor>/<name>` like an app's `vendor/`.
 
 - In an app, the app's runner sets the variable to the app's `vendor/`, as [In an app](#in-an-app) describes.
 - To run a package's suites in its own checkout, set the variable yourself: to an app's `vendor/`, or to a directory that holds a checkout of each package under its vendor name, such as `citomni/infrastructure`.
@@ -109,7 +125,7 @@ Tests report individual checks using a small, stable text format.
 | Fail | `FAIL <check name> - <message>` | STDERR |
 | Skip | `SKIP <name>: <reason>` | STDOUT |
 
-Only two things report `SKIP`: an optional check that did not run ([Optional concurrency checks](#optional-concurrency-checks)), and a package's suite whose packages are missing ([Other packages](#other-packages)).
+[When a check is skipped](#when-a-check-is-skipped) says what may report `SKIP`.
 
 Each suite must finish with a summary as its **last non-empty line on STDOUT**.
 
@@ -132,6 +148,16 @@ Tests fail fast on unexpected PHP and database diagnostics. Configure MySQLi to 
 
 An unexpected failure should be visible, not hidden behind a generic success result. A suite must report failures accurately even when a check throws or a child process exits unexpectedly.
 
+### When a check is skipped
+
+Three things report `SKIP`, and the reason on the line says which:
+
+- A concurrency check that is not switched on ([Optional concurrency checks](#optional-concurrency-checks)).
+- A package's suite whose packages are missing ([Other packages](#other-packages)).
+- A check that the platform cannot run. The platform is the operating system, the file system, the rights of the user who runs the suite, and PHP with its extensions and settings. Examples are POSIX file modes on Windows, an unreadable file when root runs the suite, an extension that the package only suggests, and a program that does not exist for the operating system, such as WebKitGTK outside Linux.
+
+Anything else that is missing is a fault, and the suite fails: a package that an app's own suite loads, an extension that the package requires, the database server, and a program that exists for the operating system, such as a browser. A skip there would leave checks unrun in a run that passes.
+
 ## The aggregate runner
 
 Every package containing suites provides `tests/run.php`. Running it must execute **all** suite entry points, including those requiring a database connection.
@@ -146,7 +172,7 @@ The aggregate runner follows these rules.
 6. Print a final `== total (N suites)` heading and the accumulated `passed`, `failed`, and optional `skipped` counts.
 7. Exit with code `1` if a check or suite fails, or if no suites are found; otherwise exit with `0`.
 
-A suite that ends without a valid summary counts as one failure, including after a fatal error. A suite that returns a non-zero exit code but claims zero failed checks also counts as one failure. A failed database connection does **not** cause a database suite to be skipped; a package's suite is skipped only when a package it loads is missing ([Other packages](#other-packages)).
+A suite that ends without a valid summary counts as one failure, including after a fatal error. A suite that returns a non-zero exit code but claims zero failed checks also counts as one failure. A failed database connection does **not** cause a database suite to be skipped ([When a check is skipped](#when-a-check-is-skipped)).
 
 For stderr, pass `['file', 'php://stderr', 'w']` to `proc_open()` rather than handing it the parent's `STDERR` stream. This preserves combined output redirection such as `php tests/run.php > out.txt 2>&1` without risking an unintended file-position reset.
 
@@ -197,7 +223,7 @@ The testing convention defines **exactly three** environment variables shared by
 | --- | --- | --- |
 | `CITOMNI_TEST_PASSWORD` | Password for the local MySQL/MariaDB test connection. | No password. |
 | `CITOMNI_TEST_PARALLEL` | Set to `1` to enable optional multi-process concurrency checks. | Such checks are skipped. |
-| `CITOMNI_TEST_VENDOR` | Directory that holds the other packages a package's suite loads, as `<vendor>/<name>` like an app's `vendor/`. | A package's suite that loads another package is skipped with one `SKIP` line. |
+| `CITOMNI_TEST_VENDOR` | Directory that holds the other packages a package's suite loads, citomni/kernel included, as `<vendor>/<name>` like an app's `vendor/`. | A package's suite that loads another package is skipped with one `SKIP` line. |
 
 Do not introduce package-specific variables such as `AUTH_TEST_PASSWORD`, app-specific prefixes, overrides for host/user/port, or environment-variable fallback chains. A new shared `CITOMNI_TEST_*` variable is justified only by a concrete need that the existing variables cannot meet; do not add one preemptively for symmetry. `CITOMNI_TEST_VENDOR` meets such a need: A package has no `vendor/`, and PHP resolves an app's link to a package from a path repository to the package's checkout, so a suite cannot find the app's `vendor/` from its own path.
 
@@ -265,9 +291,15 @@ To test a particular migration, construct its **pre-migration schema** deliberat
 
 Tests must refer only to files that actually exist. When a migration or documentation file moves, update the associated paths in tests and documentation in the same change.
 
+## Programs outside PHP
+
+A check may need a program outside PHP, such as a browser. The suite looks for the program in its usual places on the operating system and on `PATH`; no environment variable selects it. When the program is missing, the suite fails with the places where it looked, unless the program does not exist for the operating system ([When a check is skipped](#when-a-check-is-skipped)). The [browser suite](https://github.com/citomni/mcp/blob/main/tests/browser/README.md) of citomni/mcp works this way.
+
+A check may also be written in another language when PHP cannot do the job, such as driving WebKit from Python. It still runs through `tests/run.php`: A suite in PHP starts it, reports its results in the format above, and fails when it ends without them.
+
 ## Optional concurrency checks
 
-Checks of **concurrency between simultaneous processes**, such as races and lock contention, are opt-in. They run only when `CITOMNI_TEST_PARALLEL=1`; otherwise they report `SKIP <name>: <reason>`, including a clear instruction for enabling them. They and a package's suites whose packages are missing ([Other packages](#other-packages)) are the only two cases that report `SKIP`. A suite that merely uses another process, such as PHP's built-in web server, is not optional, and database suites are not optional just because MySQL/MariaDB is unavailable.
+Checks of **concurrency between simultaneous processes**, such as races and lock contention, are opt-in. They run only when `CITOMNI_TEST_PARALLEL=1`; otherwise they report `SKIP <name>: <reason>`, including a clear instruction for enabling them. A suite that merely uses another process, such as PHP's built-in web server or a browser, is not optional, and database suites are not optional just because MySQL/MariaDB is unavailable.
 
 For a single Command Prompt session, enable concurrency checks with the following commands.
 
@@ -311,9 +343,10 @@ setx CITOMNI_TEST_VENDOR C:\dev\www
 A new suite is ready to contribute when it has a standalone entry point, clear checks, and a suite-level `README.md`.
 
 - **Choose the right entry point.** Use `run.php` for isolated checks and `database.php` when the suite genuinely needs MySQL/MariaDB.
-- **Make each result observable.** Emit `PASS` or `FAIL` for each check, `SKIP` only for an optional check that did not run or for a package's suite whose packages are missing, and the required summary as the final line. Fail with a non-zero exit code when appropriate.
+- **Run on the real framework.** Replace no class of citomni/kernel but `App`, as [Framework classes](#framework-classes) describes.
+- **Make each result observable.** Emit `PASS` or `FAIL` for each check, `SKIP` only where [When a check is skipped](#when-a-check-is-skipped) allows it, and the required summary as the final line. Fail with a non-zero exit code when appropriate.
 - **Demonstrate regressions.** A regression test must be shown to fail against the code *without* the fix it protects; merely passing after a fix is not enough to establish that the test catches the bug.
-- **Document how to run the suite.** The suite `README.md` must state the direct command and expected totals, including differences when optional checks are enabled. A suite that loads other packages also names them and states its total without them, `0 passed, 0 failed, 1 skipped`. Update those totals whenever checks change.
+- **Document how to run the suite.** The suite `README.md` must state the direct command and expected totals, including differences when optional checks are enabled. A suite that loads other packages also names them and states its total without them, `0 passed, 0 failed, 1 skipped`. Update those totals whenever checks change. A suite that needs a program outside PHP names it and says where it looks for it.
 - **Follow CitOmni code conventions.** Use PHP 8.5+, `declare(strict_types=1);`, the license header that matches the package, PSR-1/PSR-4 naming, tabs for indentation, K&R braces, and English PHPDoc and comments, as [File layout](https://github.com/citomni/demo-provider/blob/main/src/README.md#file-layout) and [Code style](https://github.com/citomni/demo-provider/blob/main/src/README.md#code-style) in the guide trees describe.
 
 See [CitOmni Coding & Documentation Conventions](./CONVENTIONS.md) for the wider style and documentation rules.
@@ -325,7 +358,7 @@ See [CitOmni Coding & Documentation Conventions](./CONVENTIONS.md) for the wider
 | A `database.php` suite fails to connect | Confirm that MySQL/MariaDB is listening on `127.0.0.1:3306`, that the local `root` account can create/drop temporary databases, and that `CITOMNI_TEST_PASSWORD` is present when required. |
 | A suite fails with `no summary line` | The process terminated before emitting a valid final total, or printed additional non-empty output afterward. Run that suite directly to inspect its diagnostics. |
 | An aggregate run reports a failure but the suite claims `0 failed` | The child exited non-zero. Check its own error output rather than trusting its summary alone. |
-| A `class_alias()` double collides with a real class | Remove premature Composer bootstrapping from that isolated suite and keep it in its own PHP process. |
+| PHP cannot redeclare `CitOmni\Kernel\App` | Something loaded the kernel's `App` before the double was in place. Set the alias right after the suite's own autoloader, and do not load Composer's. |
 | A concurrency check is skipped | Set `CITOMNI_TEST_PARALLEL=1` when the concurrency checks are required. |
 | A package's suite reports one `SKIP` line and `1 skipped` | `CITOMNI_TEST_VENDOR` is not set in this process, for example because the terminal is older than `setx`, or it points to a directory without `<vendor>/<name>/composer.json` for a package the suite needs. A suite that loads Composer's autoloader also needs `autoload.php` there. |
 | A migration test fails after a schema change | Check that it starts from a deliberately constructed pre-migration schema, that each reversal matched as intended, and that its file paths still exist. |
