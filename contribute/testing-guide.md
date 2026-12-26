@@ -8,7 +8,7 @@ This guide defines the testing contract for CitOmni packages and apps using **PH
 
 * **Authority:** Binding
 * **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/bootstrap.php`, `tests/Support/Kernel/App.php`, `tests/Support/TestDatabase.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/bootstrap.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
-* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@5812128` (2026-12-24); `citomni/demo-app@e6d77c3` (2026-12-24); `citomni/kernel`: Not verified since 2026-12-26; `citomni/testing`: Not verified since 2026-12-26; `citomni/mcp@5042283` (2026-12-24); `citomni/docs@edab2fa` (2026-12-24)
+* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@5812128` (2026-12-24); `citomni/demo-app@e6d77c3` (2026-12-24); `citomni/kernel@e949c56` (2026-12-26); `citomni/testing`: Not verified since 2026-12-26; `citomni/mcp@5042283` (2026-12-24); `citomni/docs@edab2fa` (2026-12-24)
 * **Audience:** Everyone who writes, runs or reviews tests in a CitOmni package or app
 
 ---
@@ -109,7 +109,7 @@ SKIP <suite>/<script>: Needs <packages>; <reason>
 
 The reason says what to set when the variable is unset, and names the directory when it is set. The reference implementation is `skipWithout()` in [`tests/bootstrap.php` of citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/bootstrap.php).
 
-A missing package is a limit of where the suite runs, so the suite is skipped. A database server that is down is a fault, so the suite fails. Because `skipWithout()` runs before the suite connects, a suite whose packages are missing is skipped even when the server is down. citomni/testing is the exception: A suite that lacks its tools fails, as [Shared test tools](#shared-test-tools) describes.
+A missing package is a limit of where the suite runs, so the suite is skipped. A database server that is down is a fault, so the suite fails. Because `skipWithout()` runs before the suite connects, a suite whose packages are missing is skipped even when the server is down. citomni/testing is the exception: A suite that lacks that package alone fails, as [Shared test tools](#shared-test-tools) describes.
 
 The one exception to not loading Composer's autoloader is a suite that puts no double in place with `class_alias()` and needs libraries outside CitOmni that load only through Composer. It loads `autoload.php` from the directory in `CITOMNI_TEST_VENDOR`, which must then be an app's `vendor/`, and its `skipWithout()` reports a missing `autoload.php` like a missing package. It registers its own autoloader for `src/` and `tests/` in front of Composer's, so that it tests the checkout and not the app's copy of the package. The suites of citomni/mcp work this way; see [`tests/autoload.php`](https://github.com/citomni/mcp/blob/main/tests/autoload.php) there.
 
@@ -134,7 +134,7 @@ Tests report individual checks using a small, stable text format.
 
 [When a check is skipped](#when-a-check-is-skipped) says what may report `SKIP`.
 
-Each suite must finish with a summary as its **last non-empty line on STDOUT**.
+Each suite must finish with a summary as its **last non-empty line on STDOUT**, and print no other.
 
 ```text
 N passed, M failed
@@ -186,9 +186,10 @@ The runner follows these rules.
 
 These count as one failure each, besides a failed check:
 
-- A suite that ends without a valid summary, including after a fatal error, or that returns a non-zero exit code but claims zero failed checks.
+- A suite that ends without a valid summary, including after a fatal error, that prints more than one, or that returns a non-zero exit code but claims zero failed checks.
 - A suite that ran no check and reports none as skipped.
-- A suite that counts a skipped check and prints no `SKIP` line that says why.
+- A suite whose count of skipped checks is not the number of its `SKIP <name>: <reason>` lines. Every skipped check has a line of its own, also when several share a reason.
+- A suite or a package that cannot be read, such as a link to a checkout that has moved.
 - A run in which no check ran. A skip is no failure, but a run in which every suite was skipped has tested nothing, so it must not pass.
 
 A failed database connection does **not** cause a database suite to be skipped ([When a check is skipped](#when-a-check-is-skipped)). A suite that hangs is not stopped: It is the one below the last heading, and Ctrl+C ends the run. The tools of citomni/testing wait for nothing without a deadline, and a suite should not either.
@@ -222,7 +223,7 @@ The headings show the relative paths needed to run a suite directly. `tests/run.
 
 ### In an app
 
-A package's `tests/run.php` runs the suites of that package in its own checkout. An app's runs its own suites and then the suites of its installed packages, each under a `== <vendor>/<package> <suite>/<script>` heading. Without arguments, it takes the packages of the vendors that the app's `tests/vendors.php` lists, or of `citomni` when the app has no such file; a package named as an argument runs whatever its vendor. The runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value. It finds and starts the suites of a package itself, so a package whose suites are all skipped does not fail the run of the app.
+A package's `tests/run.php` runs the suites of that package in its own checkout. An app's runs its own suites and then the suites of its installed packages, each under a `== <vendor>/<package> <suite>/<script>` heading. Without arguments, it takes the packages of the vendors that the app's `tests/vendors.php` lists, or of `citomni` when the app has no such file; a listed vendor without an installed package fails the run, and a package named as an argument runs whatever its vendor. The runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value. It finds and starts the suites of a package itself, so a package whose suites are all skipped does not fail the run of the app.
 
 A package found through the vendor list without suites, such as one installed from a dist archive, appears under `== packages without suites`. It is neither run nor counted as skipped, so a passing app run does not mean that every installed package was tested. A named package without suites fails the run.
 
@@ -353,7 +354,7 @@ See [CitOmni Coding & Documentation Conventions](./CONVENTIONS.md) for the wider
 | --- | --- |
 | A `database.php` suite fails to connect | Confirm that MySQL/MariaDB is listening on `127.0.0.1:3306`, that the user in the message exists, `citomni_test` or, for a suite from before `TestDatabase`, `root`, and that `CITOMNI_TEST_PASSWORD` is present when required. |
 | A suite fails with `ended without totals` | The process terminated before emitting a valid final total, or printed additional non-empty output afterward. Run that suite directly to inspect its diagnostics. |
-| A run reports a failure but the suite claims `0 failed` | The child exited non-zero. Check its own error output rather than trusting its summary alone. |
+| A run reports a failure but the suite claims `0 failed` | The line that starts with `FAIL` and the suite's heading says why. After a non-zero exit code, check the suite's own error output rather than trusting its summary alone. |
 | `tests/run.php` fails because no check ran | Every suite was skipped. Each `SKIP` line says why. |
 | PHP cannot redeclare `CitOmni\Kernel\App` | Something loaded the kernel's `App` before the double was in place. Set the alias right after the suite's own autoloader, and do not load Composer's. |
 | A concurrency check is skipped | Set `CITOMNI_TEST_PARALLEL=1` when the concurrency checks are required. |
