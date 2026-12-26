@@ -188,7 +188,7 @@ These count as one failure each, besides a failed check:
 
 - A suite that ends without a valid summary, including after a fatal error, that prints more than one, or that returns a non-zero exit code but claims zero failed checks.
 - A suite that ran no check and reports none as skipped.
-- A suite whose count of skipped checks is not the number of its `SKIP <name>: <reason>` lines. Every skipped check has a line of its own, also when several share a reason.
+- A suite whose count of skipped checks is not the number of its `SKIP` lines, or with such a line that lacks the name or the reason. Every skipped check has a line of its own, also when several share a reason.
 - A suite or a package that cannot be read, such as a link to a checkout that has moved.
 - A run in which no check ran. A skip is no failure, but a run in which every suite was skipped has tested nothing, so it must not pass.
 
@@ -223,7 +223,7 @@ The headings show the relative paths needed to run a suite directly. `tests/run.
 
 ### In an app
 
-A package's `tests/run.php` runs the suites of that package in its own checkout. An app's runs its own suites and then the suites of its installed packages, each under a `== <vendor>/<package> <suite>/<script>` heading. Without arguments, it takes the packages of the vendors that the app's `tests/vendors.php` lists, or of `citomni` when the app has no such file; a listed vendor without an installed package fails the run, and a package named as an argument runs whatever its vendor. The runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value. It finds and starts the suites of a package itself, so a package whose suites are all skipped does not fail the run of the app.
+A package's `tests/run.php` runs the suites of that package in its own checkout. An app's runs its own suites and then the suites of its installed packages, each under a `== <vendor>/<package> <suite>/<script>` heading. Without arguments, it takes the packages of the vendors that the app's `tests/vendors.php` lists, or of `citomni` when the app has no such file. A list that cannot be read or used fails the run, and so does a listed vendor without an installed package. A package named as an argument runs whatever its vendor. The runner sets `CITOMNI_TEST_VENDOR` to the app's `vendor/` for every suite, replacing an inherited value. It finds and starts the suites of a package itself, so a package whose suites are all skipped does not fail the run of the app.
 
 A package found through the vendor list without suites, such as one installed from a dist archive, appears under `== packages without suites`. It is neither run nor counted as skipped, so a passing app run does not mean that every installed package was tested. A named package without suites fails the run.
 
