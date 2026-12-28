@@ -240,8 +240,8 @@ Prefer explicit versioned migrations and clear failure behavior to speculative s
 
 ## Changes and review
 
-- Read every existing contract, such as a framework or package API, a service, a cfg key, a route, a table, or the template syntax, from its source before relying on it; never assume it. New code designs its own contract where the task leaves it open. [New code and existing code](https://github.com/citomni/demo-app/blob/main/src/README.md#new-code-and-existing-code) in the guide trees has the rule, including when an existing file keeps its own style.
-- Keep a change focused. Do not reformat unrelated code or add speculative features in a functional change; a focused diff is easier to review and less likely to hide a regression.
+- Read every existing contract, such as a framework or package API, a service, a cfg key, a route, a table, or the template syntax, from its source before relying on it; never assume it. New code designs its own contract where the task leaves it open. [New code and existing code](https://github.com/citomni/demo-app/blob/main/src/README.md#new-code-and-existing-code) in the guide trees has the rule, also for a change in an existing file.
+- Keep a change focused. Aligning the code it touches with the guides is part of the change; reformatting unrelated code and adding speculative features are not. A focused diff is easier to review and less likely to hide a regression.
 - Explain **why** the change exists, not only which files changed.
 - Include reproducible verification evidence, and disclose checks that were not run.
 - Document compatibility, security, deployment, and performance implications when they are material.
@@ -254,7 +254,7 @@ The contribution process, including the pull request template, commit subjects, 
 ## Quick review checklist
 
 - [ ] PHP version and extensions match the target repository's requirements.
-- [ ] New files follow the guides for their paths, including file layout and code style.
+- [ ] New files and changed code follow the guides for their paths, including file layout and code style, and what still deviates is named.
 - [ ] Existing contracts were read from their source, not assumed.
 - [ ] Registry, cfg, services, routes, and commands use the supported composition contracts, and cfg reads follow Cfg Access.
 - [ ] SQL, transport shaping, and workflow decisions stay in their layers.

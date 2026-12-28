@@ -19,7 +19,7 @@ Documentation has readers who start anywhere: A PHP developer who has never seen
 | Layer | Owns | Authority | Updated |
 |---|---|---|---|
 | PHPDoc and inline comments | The contract of one element, and the rationale for a line | Contract | In the same change as the element |
-| Guide trees ([demo-app](https://github.com/citomni/demo-app), [demo-provider](https://github.com/citomni/demo-provider)) | How each kind of file is written, with tested reference code | Binding for new code | When a rule changes, in the same change as the reference code and its tests |
+| Guide trees ([demo-app](https://github.com/citomni/demo-app), [demo-provider](https://github.com/citomni/demo-provider)) | How each kind of file is written, with tested reference code | Binding for all code that is written or changed | When a rule changes, in the same change as the reference code and its tests |
 | Package README | What one package provides and how it is used: Installation, configuration, services, failure modes, troubleshooting | Authoritative for the package's use | In the same change as the behavior it describes |
 | Package `docs/` | Long-form material about one package: Design, operation, decisions, test reports | Guidance | In the same change, or with its Verified entries set to not verified (section 6) |
 | citomni/docs | Cross-package concepts, contracts and technical standards; the learning path; navigation | Binding for the contracts and standards it owns; guidance otherwise | A contract changes together with what verifies it; the rest when a verification pass or a drift signal calls for it |
@@ -33,7 +33,7 @@ Derived context, such as AI instructions, presets and cheat sheets, may summariz
 
 1. The source shows what happens today. A document that disagrees with the source is wrong, or the source has a bug. Report the conflict; never pick one silently.
 2. Between documents, the owner of a fact wins. Every other statement of the fact is a summary and links to the owner.
-3. For new code, the guide trees are binding. The Code Documentation Guide wins over the PHPDoc sections of the guide trees.
+3. For all code that is written or changed, the guide trees are binding, also in an existing file. The Code Documentation Guide wins over the PHPDoc sections of the guide trees.
 
 ## 3. Where documentation goes
 
