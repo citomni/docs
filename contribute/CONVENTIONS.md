@@ -17,7 +17,7 @@ A repository may add requirements of its own. Where a document and the source di
 ## Document metadata
 
 * **Authority:** Binding
-* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Operation/README.md`, `src/Contract/README.md`, `src/Http/Controller/admin-controller.md`, `src/Http/Controller/member-controller.md`; `citomni/demo-provider`: `src/README.md`, `src/Boot/README.md`; `citomni/kernel`: `src/App.php`; `citomni/http`: `README.md`; `citomni/.github`: `CONTRIBUTING.md`, `LICENSING.md`, `SECURITY.md`; `citomni/docs`: `LICENSE`, `contribute/documentation-contract.md`, `contribute/code-documentation-guide.md`, `contribute/testing-guide.md`, `reference/cfg-access.md`, `concepts/runtime-modes.md`, `concepts/packages-in-an-app.md`, `concepts/failures.md`, `concepts/green-by-design.md`, `decisions/`, `reports/2025-10-02-capacity-and-green-by-design.md`
+* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Operation/README.md`, `src/Contract/README.md`; `citomni/demo-provider`: `src/README.md`, `src/Boot/README.md`; `citomni/kernel`: `src/App.php`; `citomni/http`: `README.md`; `citomni/.github`: `CONTRIBUTING.md`, `LICENSING.md`, `SECURITY.md`; `citomni/docs`: `LICENSE`, `contribute/documentation-contract.md`, `contribute/code-documentation-guide.md`, `contribute/testing-guide.md`, `reference/cfg-access.md`, `concepts/runtime-modes.md`, `concepts/packages-in-an-app.md`, `concepts/failures.md`, `concepts/green-by-design.md`, `decisions/`, `reports/2025-10-02-capacity-and-green-by-design.md`
 * **Verified:** `citomni/demo-app@6f4cefa` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/kernel@6a4dcff` (2026-12-03); `citomni/http@6d4288f` (2026-12-03); `citomni/.github@e555e1d` (2026-12-03); `citomni/docs@201ceca` (2026-12-03)
 * **Audience:** Everyone who writes or reviews code in a CitOmni repository
 
@@ -53,9 +53,13 @@ The guide trees own the code style: [File layout](https://github.com/citomni/dem
 
 ### Extension and `final`
 
-Classes are not `final`, so an application or another package can extend them. `final` is an exception that needs a concrete argument: Extension would break security, an invariant, or another explicit design requirement. When a final method is enough, the class stays open. The accepted exceptions are the concrete admin and member Controllers (see the [admin](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/admin-controller.md) and [member](https://github.com/citomni/demo-app/blob/main/src/Http/Controller/member-controller.md) Controller variants) and every class in citomni/kernel except its abstract `Base*` classes, which are the extension points of the kernel. [Code style](https://github.com/citomni/demo-app/blob/main/src/README.md#code-style) in the guide trees has this rule.
+Classes are extensible by default, admin and member Controllers included, so an application or another package can extend them instead of copying them. `final`, on a class or a method, is an exception that needs a concrete reason: an invariant of the class, or another explicit design requirement, that a subclass could otherwise break. It closes no more than that reason asks for, so when a final method is enough, the class stays open.
 
-An existing `final` without a concrete argument is removed when a task changes its file anyway, or when it gets in the way of a task.
+The area a class belongs to, such as the admin section, is no reason by itself, and neither is what a developer could deliberately do in a subclass. `final` binds only whoever writes code, never a request, so it is no protection against untrusted input. [Developer input and untrusted input](#developer-input-and-untrusted-input) says how the two are handled.
+
+[Code style](https://github.com/citomni/demo-app/blob/main/src/README.md#code-style) in the guide trees has this rule, and says where the reason for a `final` is documented. The one accepted exception is citomni/kernel: Every class there is `final` except its abstract `Base*` classes, which are the extension points of the kernel.
+
+An existing `final` without a concrete reason is removed when a task changes its file anyway, or when it gets in the way of a task.
 
 Do not add `protected` hooks or interfaces speculatively either: A public extension point needs a reason and a documented contract. [Contract](https://github.com/citomni/demo-app/blob/main/src/Contract/README.md) in the guide trees says when an interface earns its existence, and [ADR 0005](../decisions/0005-contracts-for-extension-seams.md) records why interfaces are rare.
 
