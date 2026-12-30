@@ -7,8 +7,8 @@ This guide defines the testing contract for CitOmni packages and apps using **PH
 ## Document metadata
 
 * **Authority:** Binding
-* **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/bootstrap.php`, `tests/Support/Kernel/App.php`, `tests/Support/TestDatabase.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/bootstrap.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
-* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@5812128` (2026-12-24); `citomni/demo-app@e6d77c3` (2026-12-24); `citomni/kernel@e949c56` (2026-12-26); `citomni/testing`: Not verified since 2026-12-26; `citomni/mcp@5042283` (2026-12-24); `citomni/docs@edab2fa` (2026-12-24)
+* **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/Support/cases.php`, `tests/notices/run.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/article-controller/database.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
+* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@181a8d1` (2026-12-30); `citomni/demo-app@fe77f35` (2026-12-30); `citomni/kernel@af34a61` (2026-12-30); `citomni/testing@aefc8ab` (2026-12-30); `citomni/mcp@5042283` (2026-12-24); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes, runs or reviews tests in a CitOmni package or app
 
 ---
@@ -80,15 +80,16 @@ There is no additional `*_ALLOW_CREATE`, `*_ALLOW_DELETE`, or similar opt-in for
 
 A suite runs the code under test on the real classes of citomni/kernel: `Cfg`, `Arr`, `Mode` and the base classes. It never copies or replaces one. A double drifts from the class it stands in for, and the suite then passes for code that fails in an app. [ADR 0006](../decisions/0006-tests-on-the-real-runtime.md) has the examples behind this rule.
 
-`App` is the real one too. It needs an application root, the Registry of a mode package, and services as definitions, and `TestApp` of [citomni/testing](https://github.com/citomni/testing#testapp) gives it all three: The suite names the Registries of its providers, its cfg and its services, and gets the `App` in its own process or the whole app in a web server.
+`App` is the real one too. It needs an application root, the Registry of a mode package, and services as definitions, and `TestApp` of [citomni/testing](https://github.com/citomni/testing#testapp) gives it all three: The suite names the Registries of its providers, its cfg and its services, and gets the `App` in its own process or the whole app in a web server. The guide trees show both: [`tests/notices/run.php`](https://github.com/citomni/demo-provider/blob/main/tests/notices/run.php) of citomni/demo-provider uses the `App` in its own process, and [`tests/article-controller/database.php`](https://github.com/citomni/demo-app/blob/main/tests/article-controller/database.php) of citomni/demo-app sends requests to the web server.
 
 - The cfg has the Registry baselines, so a case declares only what it changes, and a missing baseline key fails it as it fails an app.
 - A case replaces a service through the service map. The double is a class that `App` can construct, usually a `BaseService`, which takes what the case decides from its options. The options are written to disk, so they never hold a secret.
+- The suite gives `TestApp` what every case needs. A case that is about a cfg value, or that needs a double of its own, gives them to `app()` and gets an `App` of its own.
 - `class_alias()` is a last resort: It is for a class that the code under test creates with `new`, when the real one cannot serve the purpose of the test.
 
 A helper that merges cfg, such as a Registry baseline and the values of a case, uses `Arr::mergeAssocLastWins()`. `array_replace_recursive()` merges lists by index, where the kernel replaces them.
 
-Suites from before `TestApp`, those of citomni/demo-provider and citomni/demo-app included, have a double of `App` in `tests/Support/Kernel/`. It holds the cfg and the services that a case gives it, and the suite puts it in place with `class_alias()` before anything loads the real class. Such a suite is converted when it is next changed, and so is one that replaces other kernel classes. The [browser suite](https://github.com/citomni/cms/blob/main/tests/browser/README.md) of citomni/cms runs on `TestApp`.
+Suites from before `TestApp` have a double of `App`, most of them in `tests/Support/Kernel/`. It holds the cfg and the services that a case gives it, and the suite puts it in place with `class_alias()` before anything loads the real class. Such a suite is converted when it is next changed, and so is one that replaces other kernel classes.
 
 ## Other packages
 
@@ -107,7 +108,7 @@ SKIP <suite>/<script>: Needs <packages>; <reason>
 0 passed, 0 failed, 1 skipped
 ```
 
-The reason says what to set when the variable is unset, and names the directory when it is set. The reference implementation is `skipWithout()` in [`tests/bootstrap.php` of citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/bootstrap.php).
+The reason says what to set when the variable is unset, and names the directory when it is set. The reference implementation is `skipWithout()` in [`tests/Support/cases.php` of citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/Support/cases.php).
 
 A missing package is a limit of where the suite runs, so the suite is skipped. A database server that is down is a fault, so the suite fails. Because `skipWithout()` runs before the suite connects, a suite whose packages are missing is skipped even when the server is down. citomni/testing is the exception: A suite that lacks that package alone fails, as [Shared test tools](#shared-test-tools) describes.
 
@@ -120,7 +121,7 @@ The one exception to not loading Composer's autoloader is a suite that puts no d
 - **An app** installs the package with `composer require --dev citomni/testing`, because its `tests/run.php` needs the runner. `composer install --no-dev` leaves it out of production.
 - **A package** with suites lists citomni/testing in `require-dev`. That installs nothing, because `composer install` never runs in a package root, but it says what the suites need. They find it like every other package, in the directory in `CITOMNI_TEST_VENDOR`.
 
-A suite that uses a tool fails without citomni/testing. The tools are part of the suite and not of the code under test, so a missing one is a fault and no limit of where the suite runs. A package's suite checks for it right after `skipWithout()`, so it is still skipped when another package is missing. The reference implementation is `failWithout()` in [`tests/bootstrap.php` of citomni/mcp](https://github.com/citomni/mcp/blob/main/tests/bootstrap.php).
+A suite that uses a tool fails without citomni/testing. The tools are part of the suite and not of the code under test, so a missing one is a fault and no limit of where the suite runs. A package's suite checks for it right after `skipWithout()`, so it is still skipped when another package is missing. The reference implementation is `failWithout()` in [`tests/Support/cases.php` of citomni/demo-provider](https://github.com/citomni/demo-provider/blob/main/tests/Support/cases.php).
 
 ## Reporting and failure handling
 
@@ -361,5 +362,7 @@ See [CitOmni Coding & Documentation Conventions](./CONVENTIONS.md) for the wider
 | A package's suite reports one `SKIP` line and `1 skipped` | `CITOMNI_TEST_VENDOR` is not set in this process, for example because the terminal is older than `setx`, or it points to a directory without `<vendor>/<name>/composer.json` for a package the suite needs. A suite that loads Composer's autoloader also needs `autoload.php` there. |
 | A package's suite fails because citomni/testing is missing | The directory in `CITOMNI_TEST_VENDOR` holds the other packages but not this one. In an app, run `composer require --dev citomni/testing`. |
 | A migration test fails after a schema change | Check that it starts from a deliberately constructed pre-migration schema, that each reversal matched as intended, and that its file paths still exist. |
+
+[Troubleshooting](https://github.com/citomni/testing#troubleshooting) in the README of citomni/testing is about its tools, such as a served app that answers 404.
 
 A clean test run ends with a valid total and exit code `0`. A failing test run gives a non-zero exit code, including when a suite crashes before reporting its own results. A clean run is evidence only for what it ran: Skipped checks, and packages listed under `== packages without suites`, were not tested.

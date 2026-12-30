@@ -8,7 +8,7 @@ Code documentation has two readers: Someone who changes the code, and someone wh
 
 * **Authority:** Binding
 * **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`; `citomni/demo-provider`: `src/README.md`, `src/Support/LocalTime.php`, `src/Boot/Registry.php`, `tests/notices/run.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `contribute/documentation-contract.md`
-* **Verified:** `citomni/demo-app@6f4cefa` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/docs@f5a9767` (2026-12-03)
+* **Verified:** `citomni/demo-app@fe77f35` (2026-12-30); `citomni/demo-provider@181a8d1` (2026-12-30); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes or reviews PHPDoc and inline comments in CitOmni code
 
 ---
@@ -88,7 +88,7 @@ Leave out:
 - Facts readable from the declaration just below, such as `final` or the base class.
 - General layer rules, such as "no SQL here". The guides of the layers own them, and copies drift.
 
-From [`src/Http/Controller/ArticleController.php`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L25-L34) in `citomni/demo-app@6f4cefa`:
+From [`src/Http/Controller/ArticleController.php`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L26-L35) in `citomni/demo-app@fe77f35`:
 
 ```php
 /**
@@ -161,7 +161,7 @@ A section that has nothing to say is left out. A method PHPDoc does not repeat t
 
 ### Examples
 
-A small method needs only the summary and its tags. From [`ArticleController::index()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L55-L59) in `citomni/demo-app@6f4cefa`:
+A small method needs only the summary and its tags. From [`ArticleController::index()`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L56-L60) in `citomni/demo-app@fe77f35`:
 
 ```php
 	/**
@@ -171,7 +171,7 @@ A small method needs only the summary and its tags. From [`ArticleController::in
 	 */
 ```
 
-A method whose contract depends on a callee points to it instead of copying it. From [`ArticleController::show()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L95-L105) in `citomni/demo-app@6f4cefa`:
+A method whose contract depends on a callee points to it instead of copying it. From [`ArticleController::show()`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L96-L106) in `citomni/demo-app@fe77f35`:
 
 ```php
 	/**
@@ -187,7 +187,7 @@ A method whose contract depends on a callee points to it instead of copying it. 
 	 */
 ```
 
-A method that changes state and has several outcomes gets a description and a full Behavior section. From [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L208-L229) in `citomni/demo-app@6f4cefa`:
+A method that changes state and has several outcomes gets a description and a full Behavior section. From [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L209-L231) in `citomni/demo-app@fe77f35`:
 
 ```php
 	/**
@@ -198,7 +198,7 @@ A method that changes state and has several outcomes gets a description and a fu
 	 * post again.
 	 *
 	 * Behavior:
-	 * - 404 through httpError() when the id is below 1.
+	 * - 404 through httpError() when the id is no positive int.
 	 * - Every other path ends in a 303 redirect to /drafts.html with exactly one flash message:
 	 *     - Error when the CSRF token is rejected. Nothing is published.
 	 *     - Success when the draft was published.
@@ -211,6 +211,7 @@ A method that changes state and has several outcomes gets a description and a fu
 	 * @param  string  $id  Article id as captured by the route.
 	 * @return never
 	 * @see \App\Operation\PublishArticle::execute()  The statuses behind the flash messages.
+	 * @see \CitOmni\Http\Util\PositiveInt::parse()  What counts as a positive int.
 	 */
 ```
 
@@ -222,7 +223,7 @@ Constructors follow the method rules, with three differences:
 - **Own properties are not state changes.** Setting the object's own properties does not make the description mandatory, so most constructors need only the summary and the tags.
 - **No Typical usage.** How a class is instantiated belongs to the layer conventions.
 
-Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules. From [`LocalTime::__construct()`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/src/Support/LocalTime.php#L43-L50) in `citomni/demo-provider@427e961`, tested by [`tests/notices/run.php`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/tests/notices/run.php):
+Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules. From [`LocalTime::__construct()`](https://github.com/citomni/demo-provider/blob/181a8d1ab6146553f221c821cfff36fa46addf39/src/Support/LocalTime.php#L43-L50) in `citomni/demo-provider@181a8d1`, tested by [`tests/notices/run.php`](https://github.com/citomni/demo-provider/blob/181a8d1ab6146553f221c821cfff36fa46addf39/tests/notices/run.php):
 
 ```php
 	/**
@@ -237,7 +238,7 @@ Every parameter still gets `@param`, promoted ones included, also when the const
 
 ## Constants, enum cases and properties
 
-Every constant, enum case and declared property gets a one-line PHPDoc. It states what the value means, not where it is used. From [`ArticleController`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L37-L38) in `citomni/demo-app@6f4cefa`:
+Every constant, enum case and declared property gets a one-line PHPDoc. It states what the value means, not where it is used. From [`ArticleController`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L38-L39) in `citomni/demo-app@fe77f35`:
 
 ```php
 	/** Maximum number of articles in each list. */
@@ -257,7 +258,7 @@ A cfg baseline is the home of its keys' meaning, as [The owner documents](#the-o
 - An entry in another package's cfg structure, such as a template variable, gets one comment on what it provides. The keys of that structure belong to their owner.
 - An app cfg file documents the keys it defines. When it overrides a package key, it does not repeat the meaning; a comment says why the app deviates, when that is not evident.
 
-From [`src/Boot/Registry.php`](https://github.com/citomni/demo-provider/blob/427e961b20aeb94b69b0341372e234a6466d55ee/src/Boot/Registry.php#L47-L55) in `citomni/demo-provider@427e961`:
+From [`src/Boot/Registry.php`](https://github.com/citomni/demo-provider/blob/181a8d1ab6146553f221c821cfff36fa46addf39/src/Boot/Registry.php#L47-L55) in `citomni/demo-provider@181a8d1`:
 
 ```php
 	/** Cfg baseline for both modes. */
@@ -281,7 +282,7 @@ From [`src/Boot/Registry.php`](https://github.com/citomni/demo-provider/blob/427
 ## Inline comments
 
 - Explain why at the line: A guard, an ordering rule, a deliberate deviation, or a security or performance choice.
-- A comment may state an assumption the code relies on. It must not describe another file's current state. When the assumption breaks, the code is wrong, and the comment points at the bug, as in [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/6f4cefa586672f3f58ae821f95c3cf08a34488bb/src/Http/Controller/ArticleController.php#L254) of `citomni/demo-app@6f4cefa`:
+- A comment may state an assumption the code relies on. It must not describe another file's current state. When the assumption breaks, the code is wrong, and the comment points at the bug, as in [`ArticleController::publish()`](https://github.com/citomni/demo-app/blob/fe77f351e015effd49c4d9815aba71dfc84b95a9/src/Http/Controller/ArticleController.php#L256) of `citomni/demo-app@fe77f35`:
 
   ```php
   // RESULT_REFUSED is the only status left; a new status needs its own branch.
