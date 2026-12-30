@@ -26,4 +26,4 @@ The wiring is declared in plain PHP arrays. A package declares its contribution 
 
 - [Merge model](https://github.com/citomni/kernel#merge-model), [Providers and boot metadata](https://github.com/citomni/kernel#providers-and-boot-metadata) and [Caches](https://github.com/citomni/kernel#caches) in the citomni/kernel README.
 - The Registry: [src/Boot/README.md](https://github.com/citomni/demo-provider/blob/main/src/Boot/README.md) in citomni/demo-provider.
-- The application's config files: [config/CONFIGURATION.md](https://github.com/citomni/demo-app/blob/main/config/CONFIGURATION.md) in citomni/demo-app.
+- The application's config files: [config/README.md](https://github.com/citomni/demo-app/blob/main/config/README.md) in citomni/demo-app.

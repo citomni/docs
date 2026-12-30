@@ -80,7 +80,7 @@ composer install
 composer citomni:install -- --environment=dev
 ```
 
-Then create its database, import the schemas, set the database password and serve `public/` from a web server, as [Run the demo](https://github.com/citomni/demo-app#run-the-demo) describes.
+Then create its database, import the schemas, set the database password and serve `public/` from a web server, as [Installation](https://github.com/citomni/demo-app#installation) describes.
 
 The article feature is the worked example. Articles are created as drafts and published from the CLI, or from a draft page that exists only in dev, and visitors see the published ones. The feature runs through a Controller, a Command, an Operation, a Policy, a Repository, an enum and a util, with templates, texts, a schema and tests. Publishing shows the layers working together: both adapters call the same Operation, which loads the article through the Repository, asks the Policy for refusal reasons and publishes it, and each adapter turns the result into its own output.
 
