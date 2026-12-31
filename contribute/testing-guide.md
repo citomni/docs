@@ -7,8 +7,8 @@ This guide defines the testing contract for CitOmni packages and apps using **PH
 ## Document metadata
 
 * **Authority:** Binding
-* **Sources:** `citomni/cli`: `tests/run.php`, `tests/cache-commands/`, `tests/error-handler/`, `tests/registry/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/Support/cases.php`, `tests/notices/run.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/article-controller/database.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
-* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@181a8d1` (2026-12-30); `citomni/demo-app@fe77f35` (2026-12-30); `citomni/kernel@af34a61` (2026-12-30); `citomni/testing@aefc8ab` (2026-12-30); `citomni/mcp@5042283` (2026-12-24); `citomni/docs@0d35651` (2026-12-30)
+* **Sources:** `citomni/cli`: `tests/error-handler/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/run.php`, `tests/Support/cases.php`, `tests/notice-management/run.php`, `tests/notices/run.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/article-controller/database.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
+* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@67ba543` (2026-12-31); `citomni/demo-app@fe77f35` (2026-12-30); `citomni/kernel@af34a61` (2026-12-30); `citomni/testing`: Not verified since 2026-12-31; `citomni/mcp@5042283` (2026-12-24); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes, runs or reviews tests in a CitOmni package or app
 
 ---
@@ -182,8 +182,9 @@ The runner follows these rules.
 2. It runs all `run.php` suites first, in alphabetical order, and then all `database.php` suites, also in alphabetical order.
 3. It starts every suite in a process of its own, with the PHP binary and the `php.ini` of the run. Explicit `-d` overrides are not forwarded. The processes inherit the environment, including the shared test variables.
 4. It prints a `== <suite>/<script>` heading before each suite and forwards the suite's output unchanged.
-5. It ends with a `== total (N suites)` heading and one line with the accumulated counts, which always has all three: `N passed, M failed, K skipped`.
-6. It exits with code `1` if anything failed, and with `0` otherwise.
+5. After the last suite, it lists under a `== time of each suite` heading how long each one took, in seconds and in the order in which they ran. A suite that fails or ends without a summary has its time too.
+6. It ends with a `== total (N suites) in <time>` heading, where the time is that of the whole run, and one line with the accumulated counts, which always has all three: `N passed, M failed, K skipped`.
+7. It exits with code `1` if anything failed, and with `0` otherwise.
 
 These count as one failure each, besides a failed check:
 
@@ -197,27 +198,30 @@ A failed database connection does **not** cause a database suite to be skipped (
 
 ### Example output
 
-Output of `php tests/run.php` in `citomni/cli@704fde7`, run on PHP 8.5.14 without `CITOMNI_TEST_PARALLEL`, with most `PASS` lines left out (`...`):
+Output of `php tests/run.php` in `citomni/demo-provider@67ba543`, run on PHP 8.5.14 under Linux, with most `PASS` lines left out (`...`):
 
 ```text
-== cache-commands/run.php
-PASS Registry maps cache:warm and cache:clear to the commands
-...
-17 passed, 0 failed
+== notice-management/run.php
+PASS A post to end a notice answers 404 when its id is no positive int, before it checks the CSRF token
+1 passed, 0 failed
 
-== error-handler/run.php
-PASS uncaught exception exits 1 and reports class, throw site, error_id, and dev trace on stderr
+== notices/run.php
+PASS LocalTime parses the typed forms as local times in the cfg timezone
 ...
-SKIP concurrent writers lose no records across rotations: set CITOMNI_TEST_PARALLEL=1 to run multi-process checks
-27 passed, 0 failed, 1 skipped
+15 passed, 0 failed
 
-== registry/run.php
-PASS The cfg scan finds known reads in src/
+== notices/database.php
+PASS insert() stores a trimmed notice with local times and returns its id
 ...
-5 passed, 0 failed
+14 passed, 0 failed
 
-== total (3 suites)
-49 passed, 0 failed, 1 skipped
+== time of each suite
+   0.14 s  notice-management/run.php
+   0.04 s  notices/run.php
+   0.09 s  notices/database.php
+
+== total (3 suites) in 0.27 s
+30 passed, 0 failed, 0 skipped
 ```
 
 The headings show the relative paths needed to run a suite directly. `tests/run.php` is not itself a suite and does not have a suite README or a fixed expected total.
