@@ -6,7 +6,7 @@
 
 * **Authority:** Guidance
 * **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`, `src/Http/Controller/README.md`, `src/Cli/Command/PublishArticleCommand.php`, `src/Cli/Command/README.md`, `src/Operation/PublishArticle.php`, `src/Operation/README.md`, `src/Policy/PublishingPolicy.php`, `src/Policy/README.md`, `src/Repository/ArticleRepository.php`, `src/JobRunner/README.md`, `config/citomni_http_routes.dev.php`, `config/citomni_cli_commands.php`, `templates/public/drafts.html`, `tests/articles/database.php`; `citomni/http`: `src/Kernel.php`, `src/Service/Router.php`, `src/Service/Response.php`, `src/Service/TemplateEngine.php`, `src/Service/ErrorHandler.php`, `README.md`; `citomni/cli`: `src/Kernel.php`, `src/Service/Runner.php`, `README.md`; `citomni/kernel`: `src/Controller/BaseController.php`, `src/Command/BaseCommand.php`, `src/Operation/BaseOperation.php`; `citomni/jobrunner`: `README.md`; `citomni/docs`: `concepts/runtime-modes.md`
-* **Verified:** `citomni/demo-app`: Not verified since 2027-01-02; `citomni/http@ed9377c` (2026-11-29); `citomni/cli@b6b7017` (2026-11-29); `citomni/kernel@22824cd` (2026-11-29); `citomni/jobrunner@e90cc50` (2026-11-29); `citomni/docs@7023af0` (2026-11-29)
+* **Verified:** `citomni/demo-app@b75a72d` (2027-01-02); `citomni/http@ed9377c` (2026-11-29); `citomni/cli@b6b7017` (2026-11-29); `citomni/kernel@22824cd` (2026-11-29); `citomni/jobrunner@e90cc50` (2026-11-29); `citomni/docs@7023af0` (2026-11-29)
 
 ---
 
