@@ -8,7 +8,7 @@
 
 * **Authority:** Guidance
 * **Sources:** `citomni/kernel`: `src/Mode.php`, `src/App.php`, `src/Arr.php`, `src/Runtime.php`, `src/Command/BaseCommand.php`, `src/Support/AppInfo.php`, `install/scaffold/config/`; `citomni/http`: `src/Kernel.php`, `src/Boot/Registry.php`, `src/Service/Request.php`, `src/Service/Router.php`, `src/Service/ErrorHandler.php`, `src/Controller/SystemController.php`, `install/scaffold/public/`, `install/scaffold/config/`; `citomni/cli`: `src/Kernel.php`, `src/Boot/Registry.php`, `src/Service/Runner.php`, `src/Service/ErrorHandler.php`, `src/Command/CacheWarmCommand.php`, `src/Command/CacheClearCommand.php`, `src/Command/AppInfoCommand.php`, `tests/cache-commands/`, `install/scaffold/bin/`, `install/scaffold/config/`; `citomni/installer`: `README.md`, `src/Cli/Command/EnvironmentCommand.php`; `citomni/jobrunner`: `src/Boot/Registry.php`, `src/Service/JobLauncher.php`; `citomni/upload`: `src/Boot/Registry.php`; `citomni/demo-provider`: `src/Boot/Registry.php`, `src/Boot/README.md`; `citomni/docs`: `reference/cfg-access.md`
-* **Verified:** `citomni/kernel@6a4dcff` (2026-12-03); `citomni/http@76c1e11` (2026-12-03); `citomni/cli@704fde7` (2026-12-03); `citomni/installer@bb875d9` (2026-12-03); `citomni/jobrunner@e90cc50` (2026-12-03); `citomni/upload@e0ace5b` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/docs@d83e426` (2026-12-03)
+* **Verified:** `citomni/kernel@a5d209e` (2027-01-02); `citomni/http@76c1e11` (2026-12-03); `citomni/cli@a297f44` (2027-01-02); `citomni/installer@bb875d9` (2026-12-03); `citomni/jobrunner@e90cc50` (2026-12-03); `citomni/upload@e0ace5b` (2026-12-03); `citomni/demo-provider@427e961` (2026-12-03); `citomni/docs@d83e426` (2026-12-03)
 * **PHP version:** >= 8.5
 * **Audience:** Framework developers, provider authors, and integrators
 
@@ -123,7 +123,7 @@ require __DIR__ . '/../vendor/autoload.php';
    1. Resolve the app root, the config directory, and the public path from the entry path.
    2. `new App($configDir, Mode::HTTP)`: Load cfg, routes, and services from the caches, or build them (Sections 5 and 6).
    3. `$app->errorHandler->install()`.
-   4. `Runtime::configure($app->cfg)`: Timezone (`locale.timezone`, default `UTC`), default charset (`locale.charset`, default `UTF-8`), and ICU locale (`locale.icu_locale`, default `en_US`, only when intl is loaded).
+   4. `Runtime::configure($app->cfg)`: PHP's timezone, which is UTC in every app ([ADR 0007](../decisions/0007-moments-in-utc.md)), default charset (`locale.charset`, default `UTF-8`), and ICU locale (`locale.icu_locale`, default `en_US`, only when intl is loaded). `locale.timezone` (default `UTC`) is the zone in which people read and type times. It is only checked here, and a value that names no timezone throws `\RuntimeException`.
    5. Throw `\RuntimeException` when the intl extension is missing.
    6. Define `CITOMNI_PUBLIC_ROOT_URL` when the entry point did not. In `dev` it is an absolute `http.base_url` or detected from the request. In every other environment an absolute `http.base_url` is required, and boot throws without one.
    7. Pass `http.trusted_proxies` to the `request` service when it is an array.

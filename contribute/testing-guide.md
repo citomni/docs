@@ -8,7 +8,7 @@ This guide defines the testing contract for CitOmni packages and apps using **PH
 
 * **Authority:** Binding
 * **Sources:** `citomni/cli`: `tests/error-handler/`, `src/Service/ErrorHandler.php`; `citomni/http`: `src/Service/ErrorHandler.php`; `citomni/demo-provider`: `tests/README.md`, `tests/run.php`, `tests/Support/cases.php`, `tests/notice-management/run.php`, `tests/notices/run.php`, `tests/notices/database.php`, `sql/README.md`; `citomni/demo-app`: `tests/README.md`, `tests/article-controller/database.php`, `sql/README.md`; `citomni/kernel`: `README.md`, `src/App.php`, `src/Arr.php`, `src/Cfg.php`, `install/scaffold/tests/run.php.stub`, `install/scaffold/tests/run.php.prod.stub`; `citomni/testing`: `README.md`, `src/Checkout.php`, `src/Chromium.php`, `src/HttpServer.php`, `src/Runner.php`, `src/TempDir.php`, `src/TestApp.php`, `src/TestDatabase.php`, `tests/run.php`; `citomni/mcp`: `tests/bootstrap.php`, `tests/autoload.php`, `tests/browser/README.md`; `citomni/docs`: `contribute/CONVENTIONS.md`
-* **Verified:** `citomni/cli@704fde7` (2026-12-24); `citomni/http@29be6ee` (2026-12-24); `citomni/demo-provider@67ba543` (2026-12-31); `citomni/demo-app@fe77f35` (2026-12-30); `citomni/kernel@1c8b52d` (2026-12-31); `citomni/testing@07f8c67` (2027-01-01); `citomni/mcp@5042283` (2026-12-24); `citomni/docs@0d35651` (2026-12-30)
+* **Verified:** `citomni/cli@a297f44` (2027-01-02); `citomni/http@d47110b` (2027-01-02); `citomni/demo-provider`: Not verified since 2027-01-02; `citomni/demo-app`: Not verified since 2027-01-02; `citomni/kernel@a5d209e` (2027-01-02); `citomni/testing@07f8c67` (2027-01-01); `citomni/mcp@5042283` (2026-12-24); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes, runs or reviews tests in a CitOmni package or app
 
 ---
@@ -230,12 +230,14 @@ PASS A post to end a notice answers 404 when its id is no positive int, before i
 1 passed, 0 failed
 
 == notices/run.php
-PASS LocalTime parses the typed forms as local times in the cfg timezone
+...
+PASS SchedulingPolicy allows a notice with or without an end
 ...
 15 passed, 0 failed
 
 == notices/database.php
-PASS insert() stores a trimmed notice with local times and returns its id
+...
+PASS listActive() returns only current notices, newest start first, within the limit
 ...
 14 passed, 0 failed
 

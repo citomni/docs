@@ -7,8 +7,8 @@ Code documentation has two readers: Someone who changes the code, and someone wh
 ## Document metadata
 
 * **Authority:** Binding
-* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`; `citomni/demo-provider`: `src/README.md`, `src/Support/LocalTime.php`, `src/Boot/Registry.php`, `tests/notices/run.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `contribute/documentation-contract.md`
-* **Verified:** `citomni/demo-app@fe77f35` (2026-12-30); `citomni/demo-provider@181a8d1` (2026-12-30); `citomni/docs@0d35651` (2026-12-30)
+* **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`; `citomni/demo-provider`: `src/README.md`, `src/Boot/Registry.php`; `citomni/kernel`: `src/Support/LocalTime.php`, `tests/local-time/run.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `contribute/documentation-contract.md`
+* **Verified:** `citomni/demo-app`: Not verified since 2027-01-02; `citomni/demo-provider`: Not verified since 2027-01-02; `citomni/kernel@a5d209e` (2027-01-02); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes or reviews PHPDoc and inline comments in CitOmni code
 
 ---
@@ -223,7 +223,7 @@ Constructors follow the method rules, with three differences:
 - **Own properties are not state changes.** Setting the object's own properties does not make the description mandatory, so most constructors need only the summary and the tags.
 - **No Typical usage.** How a class is instantiated belongs to the layer conventions.
 
-Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules. From [`LocalTime::__construct()`](https://github.com/citomni/demo-provider/blob/181a8d1ab6146553f221c821cfff36fa46addf39/src/Support/LocalTime.php#L43-L50) in `citomni/demo-provider@181a8d1`, tested by [`tests/notices/run.php`](https://github.com/citomni/demo-provider/blob/181a8d1ab6146553f221c821cfff36fa46addf39/tests/notices/run.php):
+Every parameter still gets `@param`, promoted ones included, also when the constructor only stores its parameters. `@throws` follows the method rules. From [`LocalTime::__construct()`](https://github.com/citomni/kernel/blob/a5d209e908e911327601eab12511b21be4961180/src/Support/LocalTime.php#L53-L59) in `citomni/kernel@a5d209e`, tested by [`tests/local-time/run.php`](https://github.com/citomni/kernel/blob/a5d209e908e911327601eab12511b21be4961180/tests/local-time/run.php):
 
 ```php
 	/**
@@ -231,7 +231,6 @@ Every parameter still gets `@param`, promoted ones included, also when the const
 	 *
 	 * @param  App  $app  App whose cfg may hold locale.timezone.
 	 * @throws \DateInvalidTimeZoneException  When cfg locale.timezone is not a valid timezone.
-	 * @see \CitOmni\Kernel\Runtime::configure()  Gives PHP its timezone from the same key.
 	 */
 	public function __construct(App $app) {
 ```

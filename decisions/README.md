@@ -14,5 +14,6 @@ Cross-package architecture decision records. Each holds the decision that applie
 - [ADR 0004: An Operation only when it earns its existence](./0004-operation-when-it-earns-it.md)
 - [ADR 0005: Contracts only at deliberate extension seams](./0005-contracts-for-extension-seams.md)
 - [ADR 0006: Tests on the real runtime instead of copies of the framework](./0006-tests-on-the-real-runtime.md)
+- [ADR 0007: Moments in UTC instead of the app's local time](./0007-moments-in-utc.md)
 
 <!-- AUTO-INDEX:END -->
