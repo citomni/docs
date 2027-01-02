@@ -6,7 +6,7 @@ A CitOmni app is assembled from Composer packages: The mode packages, `citomni/i
 
 * **Authority:** Guidance
 * **Sources:** `citomni/demo-provider`: `README.md`, `composer.json`, `src/Boot/Registry.php`, `src/Boot/README.md`, `src/Controller/NoticeManagementController.php`; `citomni/demo-app`: `README.md`, `composer.json`, `config/providers.php`, `config/citomni_cfg.php`, `config/citomni_http_cfg.dev.php`, `config/citomni_http_routes.php`, `templates/public/layout.html`, `templates/public/notices.html`, `sql/README.md`; `citomni/http`: `src/Service/TemplateEngine.php`, `README.md`; `citomni/kernel`: `src/App.php`, `README.md`; `citomni/installer`: `README.md`; `citomni/docs`: `concepts/runtime-modes.md`, `decisions/0002-explicit-maps.md`
-* **Verified:** `citomni/demo-provider@e8916d4` (2027-01-02); `citomni/demo-app@b75a72d` (2027-01-02); `citomni/http@76c1e11` (2026-12-02); `citomni/kernel@6a4dcff` (2026-12-02); `citomni/installer@bb875d9` (2026-12-02); `citomni/docs@27e4ad4` (2026-12-02)
+* **Verified:** `citomni/demo-provider@391be88` (2027-01-02); `citomni/demo-app@bbff1ba` (2027-01-02); `citomni/http@76c1e11` (2026-12-02); `citomni/kernel@6a4dcff` (2026-12-02); `citomni/installer@bb875d9` (2026-12-02); `citomni/docs@27e4ad4` (2026-12-02)
 
 ---
 

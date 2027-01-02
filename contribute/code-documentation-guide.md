@@ -8,7 +8,7 @@ Code documentation has two readers: Someone who changes the code, and someone wh
 
 * **Authority:** Binding
 * **Sources:** `citomni/demo-app`: `src/README.md`, `src/Http/Controller/ArticleController.php`; `citomni/demo-provider`: `src/README.md`, `src/Boot/Registry.php`; `citomni/kernel`: `src/Support/LocalTime.php`, `tests/local-time/run.php`; `citomni/docs`: `contribute/CONVENTIONS.md`, `contribute/documentation-contract.md`
-* **Verified:** `citomni/demo-app@b75a72d` (2027-01-02); `citomni/demo-provider@e8916d4` (2027-01-02); `citomni/kernel@a5d209e` (2027-01-02); `citomni/docs@0d35651` (2026-12-30)
+* **Verified:** `citomni/demo-app@bbff1ba` (2027-01-02); `citomni/demo-provider@391be88` (2027-01-02); `citomni/kernel@a5d209e` (2027-01-02); `citomni/docs@0d35651` (2026-12-30)
 * **Audience:** Everyone who writes or reviews PHPDoc and inline comments in CitOmni code
 
 ---

@@ -43,6 +43,6 @@ A moment that a person types in the repeated hour is the first of the two, as in
 
 ## Where the rule lives
 
-- [Time](https://github.com/citomni/kernel#time) in the citomni/kernel README: The rule for the code of an app, and how `LocalTime` reads a typed time.
+- [Time](https://github.com/citomni/kernel#time) in the citomni/kernel README: The rule for the code of an app, how `LocalTime` reads a typed time, and how `Moment` writes a moment that leaves the app.
 - [sql/README.md](https://github.com/citomni/demo-app/blob/main/sql/README.md), the [Repository guide](https://github.com/citomni/demo-app/blob/main/src/Repository/README.md) and [templates/README.md](https://github.com/citomni/demo-app/blob/main/templates/README.md) in citomni/demo-app, and the same files in citomni/demo-provider: How a time is stored, compared and shown, and how a database that holds local times is converted.
 - [Runtime Modes](../concepts/runtime-modes.md), and [Time zone of the session](https://github.com/citomni/infrastructure#time-zone-of-the-session) in the citomni/infrastructure README: Where PHP and the database session get their zone.
